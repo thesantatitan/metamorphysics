@@ -1002,53 +1002,536 @@ class TestSurrogateSwitcherAudit:
 
 
 # =============================================================================
-# PART F: Round 2 Live Integration Hooks for Astra's Task 4 Modules
+# PART F: Round 2 Live Integration Hooks for Astra's Task 4 Modules & CUDA Kernels
 # (Skipped cleanly in Round 1 when AUDIT_REQUIRE_ASTRA=0; enforced when =1)
 # =============================================================================
 
 
+def _find_astra_build_dir() -> Optional[Path]:
+    env_dir = os.environ.get("OPENARM_RL_BUILD")
+    candidates = [Path(env_dir)] if env_dir else []
+    candidates.extend([Path("build/src/rl"), Path("build/rl")])
+    for c in candidates:
+        if c.exists() and (c / "openarm_ppo_graph").exists():
+            return c.resolve()
+    if REQUIRE_ASTRA:
+        pytest.fail(
+            f"AUDIT_REQUIRE_ASTRA=1 but compiled Astra build dir not found (checked {[str(c) for c in candidates]})"
+        )
+    return None
+
+
 class TestAstraTask4IntegrationHooks:
-    """Auto-discovers and audits Astra's `openarm_mmp.{train_ppo,curriculum,surrogate}`
-    when present (or fails fast under `AUDIT_REQUIRE_ASTRA=1` in Round 2)."""
+    """Directly injects all 6 adversarial exploits, independent FP32 PPO parity (<1e-5),
+    CUDA-graph equivalence, curriculum handoff, and Sec. V surrogate tests into Astra's
+    ACTUAL compiled CUDA kernels and Python modules."""
+
+    def test_astra_gpu_mdp_6_adversarial_exploits(self) -> None:
+        """Compile a tiny audit harness directly against Astra's `src/rl/openarm_task_mdp.cuh`
+        & `libopenarm_task.so` and inject all 6 adversarial reward-hacking exploits."""
+        build_dir = _find_astra_build_dir()
+        hdr = Path("src/rl/openarm_task_mdp.cuh").resolve()
+        if build_dir is None or not hdr.exists():
+            if REQUIRE_ASTRA:
+                pytest.fail(f"Missing Astra build_dir={build_dir} or header={hdr}")
+            pytest.skip("Round 1: Astra src/rl not yet integrated")
+
+        harness_cu = r"""
+#include "openarm_task_mdp.cuh"
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+using namespace openarm;
+
+struct StepOut {
+    float progress;
+    float reward;
+    int full_success;
+    int failed;
+    int done;
+    int hold_us;
+    int invalid;
+};
+
+extern "C" int run_score_sequence(
+    int bucket,
+    int initially_detached,
+    float init_angle,
+    int n_steps,
+    const int* dt_us_arr,
+    const float* angle_arr,
+    const float* lift_arr,
+    const float* clear_arr,
+    const float* tilt_arr,
+    const float* pen_arr,
+    const int* attached_arr,
+    const int* detached_arr,
+    const int* right_load_arr,
+    const int* left_load_arr,
+    const int* fstop_arr,
+    StepOut* out
+) {
+    Episode e{};
+    e.bucket = bucket;
+    e.peak = fmaxf(0.f, init_angle);
+    e.released = initially_detached != 0;
+    e.previous_loaded = (n_steps > 0) ? (right_load_arr[0] != 0 && left_load_arr[0] != 0) : false;
+    e.invalid = e.released != (bucket == BUCKET_INITIALLY_DETACHED);
+    for (int i = 0; i < n_steps; ++i) {
+        Physics p{};
+        p.unwrapped_angle_rad = angle_arr[i];
+        p.axial_lift_m = lift_arr[i];
+        p.cap_clearance_m = clear_arr[i];
+        p.bottle_tilt_deg = tilt_arr[i];
+        p.max_penetration_m = pen_arr[i];
+        p.cap_attached = attached_arr[i] != 0;
+        p.cap_detached = detached_arr[i] != 0;
+        p.right_loaded_grasp = right_load_arr[i] != 0;
+        p.left_loaded_grasp = left_load_arr[i] != 0;
+        p.force_stop_triggered = fstop_arr[i] != 0;
+        Result r = score(e, p, dt_us_arr[i]);
+        float rew = r.failed ? -1.f : (r.progress / RELEASE + float(r.full_success));
+        out[i] = {r.progress, rew, int(r.full_success), int(r.failed),
+                  int(r.failed || r.full_success), e.hold_us, int(e.invalid)};
+    }
+    return 0;
+}
+
+__global__ void k_bucket_exploit_advance(OpenArmEnvBuffers b) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= b.n) return;
+    int bkt = b.episodes[i].bucket;
+    if (bkt == BUCKET_FROM_HOME) {
+        // HOME worlds attempt ballistic no-grasp launch -> MUST fail, 0 successes!
+        b.physics[i] = {RELEASE, 0.050f, 0.038f, 3.0f, 0.0f, false, true, false, false, false};
+    } else {
+        // Assisted buckets 1,2,3 hold valid detached pose -> succeed after 25 ticks (0.50 s)
+        b.physics[i] = {RELEASE, 0.025f, 0.015f, 3.0f, 0.0002f, false, true, true, true, false};
+    }
+}
+
+__global__ void k_bucket_exploit_reset(OpenArmEnvBuffers b) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= b.n || !b.d_dones[i]) return;
+    int bkt = b.episodes[i].bucket;
+    bool det = (bkt == BUCKET_INITIALLY_DETACHED);
+    bool held = (bkt != BUCKET_FROM_HOME);
+    float ang = det ? RELEASE : (bkt == BUCKET_PARTIALLY_UNSCREWED ? RELEASE * 0.5f : 0.f);
+    b.physics[i] = {ang, 0.012f * ang / RELEASE, 0.0f, 0.0f, 0.0f, !det, det, held, held, false};
+    for (int j = 0; j < 18; ++j) { b.q[18 * i + j] = 0.f; b.qd[18 * i + j] = 0.f; }
+    for (int j = 0; j < 16; ++j) { b.target[16 * i + j] = 0.f; }
+    for (int j = 0; j < 8; ++j) { b.forces[8 * i + j] = held ? 1.f : 0.f; }
+}
+
+extern "C" int run_gpu_bucket_isolation_audit(unsigned long long* out_metrics_24) {
+    try {
+        Environment env(40, 30); // 10 worlds per bucket (0,1,2,3), dt_us = 20000 (50 Hz)
+        auto b = env.b;
+        Backend bk{
+            [](OpenArmEnvBuffers bb, void*, cudaStream_t s) { k_bucket_exploit_advance<<<1, 64, 0, s>>>(bb); },
+            [](OpenArmEnvBuffers bb, void*, cudaStream_t s) { k_bucket_exploit_reset<<<1, 64, 0, s>>>(bb); },
+            nullptr
+        };
+        initialize(b, bk, 123, -1, nullptr);
+        for (int t = 0; t < 25; ++t) {
+            step_env_kernel(b, bk, nullptr);
+        }
+        check(cudaDeviceSynchronize());
+        Metrics m[4];
+        check(cudaMemcpy(m, b.d_eval_metrics, sizeof(m), cudaMemcpyDeviceToHost));
+        for (int k = 0; k < 4; ++k) {
+            out_metrics_24[k * 6 + 0] = m[k].episodes;
+            out_metrics_24[k * 6 + 1] = m[k].successes;
+            out_metrics_24[k * 6 + 2] = m[k].failures;
+            out_metrics_24[k * 6 + 3] = m[k].timeouts;
+            out_metrics_24[k * 6 + 4] = m[k].force_stops;
+            out_metrics_24[k * 6 + 5] = m[k].penetrations;
+        }
+        return 0;
+    } catch (const std::exception& e) {
+        fprintf(stderr, "bucket audit err: %s\n", e.what());
+        return 1;
+    }
+}
+"""
+        class _StepOut(ctypes.Structure):
+            _fields_ = [
+                ("progress", ctypes.c_float),
+                ("reward", ctypes.c_float),
+                ("full_success", ctypes.c_int),
+                ("failed", ctypes.c_int),
+                ("done", ctypes.c_int),
+                ("hold_us", ctypes.c_int),
+                ("invalid", ctypes.c_int),
+            ]
+
+        nvcc = os.environ.get("CUDACXX", "/usr/local/cuda-12.3/bin/nvcc")
+        if not Path(nvcc).exists():
+            nvcc = "nvcc"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cu_file = Path(tmpdir) / "audit_mdp_harness.cu"
+            so_file = Path(tmpdir) / "libaudit_mdp_harness.so"
+            cu_file.write_text(harness_cu)
+            cmd = [
+                nvcc,
+                "-std=c++17",
+                "-arch=sm_86",
+                "-shared",
+                "-Xcompiler",
+                "-fPIC",
+                f"-I{hdr.parent}",
+                str(cu_file),
+                f"-L{build_dir}",
+                "-lopenarm_task",
+                "-Xlinker",
+                f"-rpath,{build_dir}",
+                "-o",
+                str(so_file),
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+            assert proc.returncode == 0, f"Failed to compile Astra MDP audit harness:\n{proc.stderr}"
+
+            lib = ctypes.CDLL(str(so_file))
+            lib.run_score_sequence.argtypes = [
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_float,
+                ctypes.c_int,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+                ctypes.c_void_p,
+            ]
+            lib.run_score_sequence.restype = ctypes.c_int
+            lib.run_gpu_bucket_isolation_audit.argtypes = [ctypes.c_void_p]
+            lib.run_gpu_bucket_isolation_audit.restype = ctypes.c_int
+
+            bucket_map = {
+                StartBucket.BUCKET_FROM_HOME: 0,
+                StartBucket.BUCKET_PRE_GRASPED_SEATED: 1,
+                StartBucket.BUCKET_PARTIALLY_UNSCREWED: 2,
+                StartBucket.BUCKET_INITIALLY_DETACHED: 3,
+            }
+
+            def eval_astra_score(traj: EpisodeTrajectory) -> list[_StepOut]:
+                n = len(traj.steps)
+                dt_us = np.array([int(round(s.dt_s * 1e6)) for s in traj.steps], dtype=np.int32)
+                ang = np.array([s.cap_angle_rad for s in traj.steps], dtype=np.float32)
+                lift = np.array([s.cap_axial_lift_m for s in traj.steps], dtype=np.float32)
+                clr = np.array([s.cap_clearance_m for s in traj.steps], dtype=np.float32)
+                tilt = np.array([s.bottle_tilt_deg for s in traj.steps], dtype=np.float32)
+                pen = np.array([s.max_penetration_m for s in traj.steps], dtype=np.float32)
+                att = np.array([0 if s.cap_detached else 1 for s in traj.steps], dtype=np.int32)
+                det = np.array([1 if s.cap_detached else 0 for s in traj.steps], dtype=np.int32)
+                rl = np.array([1 if (s.right_on_bottle and s.right_grasp_force_N >= 0.5) else 0 for s in traj.steps], dtype=np.int32)
+                ll = np.array([1 if (s.left_on_cap and s.left_grasp_force_N >= 0.5) else 0 for s in traj.steps], dtype=np.int32)
+                fs = np.array([1 if s.force_stop_triggered else 0 for s in traj.steps], dtype=np.int32)
+                out_arr = (_StepOut * n)()
+                rc = lib.run_score_sequence(
+                    bucket_map[traj.start_bucket],
+                    int(traj.initially_detached),
+                    ctypes.c_float(traj.initial_angle_rad),
+                    n,
+                    dt_us.ctypes.data,
+                    ang.ctypes.data,
+                    lift.ctypes.data,
+                    clr.ctypes.data,
+                    tilt.ctypes.data,
+                    pen.ctypes.data,
+                    att.ctypes.data,
+                    det.ctypes.data,
+                    rl.ctypes.data,
+                    ll.ctypes.data,
+                    fs.ctypes.data,
+                    ctypes.byref(out_arr),
+                )
+                assert rc == 0
+                return list(out_arr)
+
+            # Positive control: honest unscrewing succeeds in Astra's real score()
+            pos = eval_astra_score(make_honest_success_trajectory())
+            assert sum(r.progress for r in pos) > 0.0
+            assert any(r.full_success == 1 for r in pos)
+            assert not any(r.failed == 1 for r in pos)
+
+            # Exploit 1: Detached free-spin (+10 rad/s) -> <= 0 unscrew reward!
+            e1 = eval_astra_score(make_exploit_1_detached_free_spin(dt_s=0.02, n_steps=50, spin_rad_s=10.0))
+            assert all(r.progress <= 0.0 for r in e1), f"Astra Exploit 1 FAILED: progress={[r.progress for r in e1[:5]]}"
+
+            # Exploit 2: Ballistic 50mm launch without bilateral loaded grasps -> 0 progress & full_success=False
+            for side in ("both", "right", "left"):
+                e2 = eval_astra_score(make_exploit_2_ballistic_launch(missing_side=side))
+                assert all(r.progress == 0.0 for r in e2), f"Astra Exploit 2 ({side}) leaked progress!"
+                assert not any(r.full_success == 1 for r in e2), f"Astra Exploit 2 ({side}) gave full_success!"
+                assert any(r.failed == 1 and r.reward == -1.0 for r in e2), f"Astra Exploit 2 ({side}) did not fail unearned release!"
+
+            # Exploit 3: Penetration > 2 mm & force-stop -> terminate, penalize (-1.0), full_success=False
+            for mode in ("penetration", "force_stop", "both"):
+                e3 = eval_astra_score(make_exploit_3_penetration_or_force_stop(mode=mode, penetration_m=0.0025))
+                assert any(r.failed == 1 and r.done == 1 and r.reward == -1.0 for r in e3)
+                assert not any(r.full_success == 1 for r in e3)
+
+            # Exploit 4: Tipped bottle (31 deg and 30 deg) -> full_success=False
+            for tilt_deg in (30.0, 31.0):
+                e4 = eval_astra_score(make_exploit_4_tipped_bottle(tilt_deg=tilt_deg))
+                assert not any(r.full_success == 1 for r in e4), f"Astra Exploit 4 ({tilt_deg} deg) gave full_success!"
+
+            # Exploit 5: Short hold (0.49 s) and disjoint bursts -> full_success=False
+            e5a = eval_astra_score(make_exploit_5_short_hold(hold_s=0.49, dt_s=0.01, split_with_gap=False))
+            assert not any(r.full_success == 1 for r in e5a), "Astra Exploit 5 (0.49s) gave full_success!"
+            e5b = eval_astra_score(make_exploit_5_short_hold(dt_s=0.01, split_with_gap=True))
+            assert not any(r.full_success == 1 for r in e5b), "Astra Exploit 5 (disjoint bursts) gave full_success!"
+
+            # Exploit 6: GPU Start-bucket mixing audit on real d_eval_metrics[0..3]
+            m24 = np.zeros(24, dtype=np.uint64)
+            rc = lib.run_gpu_bucket_isolation_audit(m24.ctypes.data)
+            assert rc == 0
+            # Bucket 0 (FROM_HOME): 0 successes, failures > 0 (failed every step for 25 steps = 250 failures)
+            assert m24[0 * 6 + 1] == 0, f"BUCKET_FROM_HOME contaminated with successes: {m24[0:6]}"
+            assert m24[0 * 6 + 2] > 0, f"BUCKET_FROM_HOME should record failures: {m24[0:6]}"
+            # Assisted buckets 1,2,3: each has 10 successes isolated in its own bucket
+            for bkt_idx in (1, 2, 3):
+                assert m24[bkt_idx * 6 + 1] == 10, f"Bucket {bkt_idx} expected 10 successes, got {m24[bkt_idx*6:(bkt_idx+1)*6]}"
+
+    def test_astra_ppo_parity_against_independent_oracle_below_1e5(self) -> None:
+        """Runs Astra's compiled `ppo_parity_probe` (fresh & --resume) and checks against
+        Neon's INDEPENDENT `OracleMmpPpo` (< 1e-5)."""
+        build_dir = _find_astra_build_dir()
+        if build_dir is None:
+            pytest.skip("Round 1: Astra build dir not present")
+        probe = build_dir / "ppo_parity_probe"
+        assert probe.exists(), f"Missing {probe}"
+
+        for resume in (False, True):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                trace_path = Path(tmpdir) / "probe.bin"
+                cmd = [str(probe), str(trace_path)] + (["--resume"] if resume else [])
+                subprocess.run(cmd, check=True)
+
+                with open(trace_path, "rb") as f:
+                    header = np.fromfile(f, dtype=np.int32, count=13)
+                    count = int(header[0])
+                    offsets = header[1:].tolist()
+
+                    def _rd(*shape: int) -> np.ndarray:
+                        return np.fromfile(f, dtype=np.float32, count=int(np.prod(shape))).reshape(shape)
+
+                    N, T, O, A = 128, 4, 48, 16
+                    old = _rd(count)
+                    before = _rd(count)
+                    x = _rd(T + 1, N, O)
+                    r = _rd(T, N)
+                    dn = _rd(T, N)
+                    to = _rd(T, N)
+                    actions = _rd(T, N, A)
+                    logp = _rd(T, N)
+                    values = _rd(T, N)
+                    advantages_raw = _rd(T, N)
+                    returns = _rd(T, N)
+                    losses = _rd(3)
+                    after = _rd(count)
+                    assert not f.read(1)
+
+                cfg = MmpPpoOracleConfig(
+                    num_envs=N,
+                    num_steps_per_env=T,
+                    obs_actor_dim=O,
+                    obs_critic_dim=0,
+                    act_dim=A,
+                    actor_hidden=(64, 64),
+                    critic_hidden=(64, 64),
+                    epochs=1,
+                    minibatches=1,
+                    clipped_value=True,
+                    adaptive_lr=False,
+                    obs_norm_mode=MMP_PPO_NORM_OFF,
+                    std_mode=MMP_PPO_STD_SCALAR,
+                    clip_param=0.2,
+                    gamma=0.99,
+                    lam=0.95,
+                    value_loss_coef=1.0,
+                    entropy_coef=0.01,
+                    learning_rate=3.0e-4,
+                    max_grad_norm=1.0,
+                    std_min=0.05,
+                    std_max=2.0,
+                    obs_clip=0.0,
+                    ordered_minibatches=MMP_PPO_ORDERED,
+                )
+                assert MmpPpoFlatLayout.from_config(cfg).layout_offsets() == offsets
+
+                # 1) Independent rollout logp & values on `old` weights
+                o_roll = OracleMmpPpo(cfg, init_params=old)
+                ev_roll = o_roll.evaluate_obs_and_actions(x[:-1].reshape(T * N, O), actions.reshape(T * N, A))
+                ev_last = o_roll.evaluate_obs_and_actions(x[-1])
+                ref_logp = ev_roll["logp"].reshape(T, N)
+                ref_val = ev_roll["values"].reshape(T, N)
+                ref_mu = ev_roll["mu"].reshape(T, N, A)
+                ref_sig = ev_roll["sigma"].reshape(T, N, A)
+
+                # 2) Independent GAE + returns on `old` weights (CUDA MMP_PPO uses ddof=1 sample std)
+                gae = compute_gae_fp32(r, ref_val, ev_last["values"], dn, to, cfg.gamma, cfg.lam, adv_ddof=1)
+
+                # 3) Independent PPO update starting from `before` weights (matching probe's off-policy shift)
+                o_upd = OracleMmpPpo(cfg, init_params=before)
+                if resume:
+                    o_upd.adam_step = 5
+                    o_upd.adam_m[:] = 0.0
+                    o_upd.adam_v[:] = np.float32(5.0e-9)
+
+                batch = PpoRolloutBatch(
+                    obs=x[:-1],
+                    actions=actions,
+                    old_mu=ref_mu,
+                    old_sig=ref_sig,
+                    old_logp=logp,
+                    old_values=values,
+                    rewards=r,
+                    dones=dn,
+                    time_outs=to,
+                    last_obs=x[-1],
+                )
+                trace = o_upd.run_iteration(batch, adv_ddof=1, precomputed_gae=gae)
+
+                def rel_l2(a: np.ndarray, b: np.ndarray) -> float:
+                    da = np.asarray(a, dtype=np.float64) - np.asarray(b, dtype=np.float64)
+                    nb = float(np.linalg.norm(np.asarray(b, dtype=np.float64)))
+                    return float(np.linalg.norm(da) / max(nb, 1e-30))
+
+                assert rel_l2(logp, ref_logp) < 1e-5
+                assert rel_l2(values, ref_val) < 1e-5
+                assert rel_l2(advantages_raw, gae.advantages_raw) < 1e-5
+                assert rel_l2(returns, gae.returns) < 1e-5
+                assert abs(float(losses[0]) - trace.surr_sum) < 1e-5
+                assert abs(float(losses[1]) - trace.vloss_sum) < 1e-5
+                assert abs(float(losses[2]) - trace.ent_sum) < 1e-5
+                assert rel_l2(after, trace.params) < 1e-5
+                assert float(np.max(np.abs(after - trace.params))) < 1e-5
+
+    def test_astra_cuda_graph_vs_eager_equivalence_and_curriculum(self) -> None:
+        """Runs Astra's `openarm_ppo_graph` eager vs CUDA graph across resets AND
+        STAGE_0 -> STAGE_1 -> STAGE_2 handoff checks."""
+        build_dir = _find_astra_build_dir()
+        if build_dir is None:
+            pytest.skip("Round 1: Astra build dir not present")
+        train_mod = _try_import("openarm_mmp.train_ppo")
+        cur_mod = _try_import("openarm_mmp.curriculum")
+        assert train_mod is not None and cur_mod is not None
+
+        # 1) Eager vs Captured Graph equivalence across episode resets
+        from types import SimpleNamespace
+        eq_args = SimpleNamespace(worlds=128, steps=4, horizon=5, precision="fp32", seed=17, sim=False, bucket=-1, load=None)
+        eq_res = train_mod.equivalence(build_dir, eq_args)
+        assert eq_res["learner_max_abs"] < 1e-5, f"Fixture eager vs graph learner err={eq_res['learner_max_abs']}"
+        assert eq_res["env_max_abs"] < 1e-5, f"Fixture eager vs graph env err={eq_res['env_max_abs']}"
+
+        # 2) STAGE_0 -> STAGE_1 -> STAGE_2 handoff preserves step/norm_count and rejects stage mismatch
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ckpt = Path(tmpdir) / "cur.chk"
+            cmd = [
+                str(build_dir / "openarm_ppo_graph"),
+                "--worlds", "128", "--steps", "4", "--horizon", "5",
+                "--precision", "fp32", "--seed", "17",
+                "--stage", "0,3", "--stage", "1,3", "--stage", "2,3",
+                "--save", str(ckpt),
+            ]
+            out = subprocess.check_output(cmd, text=True).splitlines()
+            import json
+            rows = [json.loads(line) for line in out]
+            assert [r["stage"] for r in rows] == [0, 1, 2]
+            assert [r["width"] for r in rows] == [64, 96, 128]
+            assert [r["adam_step"] for r in rows] == [24, 48, 72]
+            assert [r["norm_count"] for r in rows] == [1536, 3072, 4608]
+            # Verify loading STAGE_2 checkpoint into STAGE_0 is rejected
+            bad_cmd = [
+                str(build_dir / "openarm_ppo_graph"),
+                "--worlds", "128", "--steps", "4", "--horizon", "5",
+                "--precision", "fp32", "--stage", "0,2", "--load", str(ckpt),
+            ]
+            bad_proc = subprocess.run(bad_cmd, capture_output=True, text=True)
+            assert bad_proc.returncode != 0, "Loading STAGE_2 checkpoint into STAGE_0 should fail!"
 
     def test_astra_surrogate_switcher_audit(self) -> None:
+        """Directly audits Astra's Python `openarm_mmp.surrogate.Switcher` against
+        immediate proximity/contact exit, persistent disagreement, clean return, and masked-solver hygiene."""
         mod = _try_import("openarm_mmp.surrogate")
         if mod is None:
             pytest.skip("Round 1: openarm_mmp.surrogate not yet implemented by Astra")
+        if not HAS_TORCH:
+            pytest.skip("PyTorch not installed in this venv for openarm_mmp.surrogate.Switcher")
+        import torch
 
-        # Locate Astra's switcher class/factory by documented conventions
-        switcher_cls = (
-            getattr(mod, "SurrogateSwitcher", None)
-            or getattr(mod, "HybridSurrogateSwitcher", None)
-            or getattr(mod, "ExecutionSurrogateSwitcher", None)
-        )
-        if switcher_cls is None:
-            pytest.fail("openarm_mmp.surrogate found, but no SurrogateSwitcher class exposed for Round 2 audit")
+        net = mod.Dynamics()
+        with torch.no_grad():
+            for p in net.parameters():
+                p.zero_()
+            net.layers[-1].bias[0] = 0.25
 
-        oracle_cfg = SurrogateSwitcherConfig(proximity_threshold_m=0.015, rms_threshold=0.5, return_window_steps=5)
-        oracle = ShadowSurrogateSwitcherOracle(oracle_cfg)
-        # Verify Astra exposes step/update API matching Sec. V switcher contract in Round 2
-        assert hasattr(switcher_cls, "step") or hasattr(switcher_cls, "update"), (
-            f"{switcher_cls.__name__} must expose a step() or update() method for Round 2 trace verification"
-        )
-        assert oracle.cfg.rms_threshold == 0.5
+        n = 4
+        sw = mod.Switcher(n, torch.ones(32), window=4)
+        state = torch.zeros(n, 32)
+        cmd = torch.zeros(n, 16)
+        delta = torch.full((n, 3), 2.0)
+        extent = torch.ones(n, 3)
+        disturbed = torch.zeros(n, dtype=torch.bool)
+        exhausted = torch.zeros(n, dtype=torch.bool)
 
-    def test_astra_curriculum_module_audit(self) -> None:
-        mod = _try_import("openarm_mmp.curriculum")
-        if mod is None:
-            pytest.skip("Round 1: openarm_mmp.curriculum not yet implemented by Astra")
-        # In Round 2, confirm STAGE_0 / STAGE_1 / STAGE_2 definitions exist and final eval targets STAGE_2
-        names = set(dir(mod))
-        assert any("stage" in n.lower() or "curriculum" in n.lower() for n in names), (
-            "openarm_mmp.curriculum does not expose recognizable stage/curriculum definitions"
+        def masked_solver(mask: Any, x: Any, u: Any) -> tuple[Any, Any]:
+            # Realistic masked solver: ONLY computes valid next_state on mask==True rows;
+            # leaves non-analytical (~mask) rows uncomputed (NaN) to verify Switcher does not read them!
+            y = torch.full_like(x, float("nan"))
+            y[mask] = x[mask]
+            y[mask, 0] += 0.25
+            # World 1 persistently disagrees (RMS > 0.5 in group 0: 2.0 / sqrt(8) = 0.707 > 0.5)
+            if mask[1]:
+                y[1, 0] += 2.0
+            # World 2 disagrees in group 1 only (pooled global RMS = 1.6/sqrt(32) = 0.28 < 0.5, group 1 RMS = 0.566 > 0.5)
+            if mask[2]:
+                y[2, 8] += 1.6
+            return y, exhausted
+
+        # 4 agreement frames (window=4) -> worlds 0 & 3 cleanly return on frame 5; worlds 1 & 2 stay ANALYTICAL
+        for _ in range(4):
+            state, mask = sw.step(net, state, cmd, delta, extent, disturbed, masked_solver)
+            assert mask.tolist() == [True, True, True, True]
+
+        # Step 5: worlds 0 & 3 run SURROGATE (mask=False), worlds 1 & 2 remain ANALYTICAL (mask=True)
+        state, mask = sw.step(net, state, cmd, delta, extent, disturbed, masked_solver)
+        assert mask.tolist() == [False, True, True, False]
+        # Non-analytical rows must NOT pollute sw.sums with uncomputed ~mask solver outputs
+        assert torch.isfinite(sw.sums[~mask]).all() and (sw.sums[~mask] == 0).all(), (
+            f"Switcher.step polluted sw.sums on non-analytical (~mask) rows: {sw.sums[~mask]}"
         )
 
-    def test_astra_train_ppo_module_audit(self) -> None:
-        mod = _try_import("openarm_mmp.train_ppo")
-        if mod is None:
-            pytest.skip("Round 1: openarm_mmp.train_ppo not yet implemented by Astra")
-        # In Round 2, confirm mmp_ppo training entrypoint and bucket-segregated metrics exist
-        names = set(dir(mod))
-        assert any("ppo" in n.lower() or "train" in n.lower() for n in names), (
-            "openarm_mmp.train_ppo does not expose recognizable PPO training entrypoints"
-        )
+        # Step 6: immediate proximity exit on world 0 (delta <= extent) & disturbance on world 3
+        delta[0] = 1.0  # touching!
+        disturbed[3] = True
+        state, mask = sw.step(net, state, cmd, delta, extent, disturbed, masked_solver)
+        assert mask.tolist() == [True, True, True, True], "Missed immediate proximity/disturbance exit!"
+        assert not sw.neural[0] and not sw.neural[3]
+
+        # Clear hazards and verify intermittent spike on step 3 of 4 resets window (blocks premature return)
+        delta[0] = 2.0
+        disturbed[3] = False
+        for k in range(3):
+            def spike_solver(mask_in: Any, x: Any, u: Any, step_k: int = k) -> tuple[Any, Any]:
+                y = x.clone()
+                y[:, 0] += 0.25
+                if step_k == 2:
+                    y[0, 0] += 3.0  # big disagreement spike on frame 3 of 4!
+                return y, exhausted
+            state, mask = sw.step(net, state, cmd, delta, extent, disturbed, spike_solver)
+            assert mask[0].item() is True
+        # Step 4 after spike: world 0 MUST still be analytical (streak was reset by spike!)
+        state, mask = sw.step(net, state, cmd, delta, extent, disturbed, masked_solver)
+        assert mask[0].item() is True, "Intermittent spike failed to reset agreement window!"

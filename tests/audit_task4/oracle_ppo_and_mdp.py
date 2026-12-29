@@ -347,6 +347,7 @@ def compute_gae_fp32(
     gamma: float,
     lam: float,
     backend: str = "auto",
+    adv_ddof: int = 0,
 ) -> GaeResult:
     """Exact FP32 GAE with timeout bootstrapping and global advantage normalization.
 
@@ -396,7 +397,8 @@ def compute_gae_fp32(
 
         adv64 = adv.to(torch.float64)
         mean64 = adv64.mean()
-        var64 = ((adv64 - mean64) ** 2).mean()
+        denom = max(1, adv64.numel() - adv_ddof)
+        var64 = ((adv64 - mean64) ** 2).sum() / float(denom)
         inv_std = np.float32(1.0 / (math.sqrt(float(var64.item())) + 1.0e-8))
         adv_norm = ((adv64 - mean64) * float(inv_std)).to(torch.float32)
         return GaeResult(
@@ -421,7 +423,8 @@ def compute_gae_fp32(
 
     adv64 = adv.astype(np.float64)
     mean64 = float(np.mean(adv64))
-    var64 = float(np.mean((adv64 - mean64) ** 2))
+    denom = max(1, adv64.size - adv_ddof)
+    var64 = float(np.sum((adv64 - mean64) ** 2) / float(denom))
     inv_std = np.float32(1.0 / (math.sqrt(var64) + 1.0e-8))
     adv_norm = ((adv64 - mean64) * float(inv_std)).astype(np.float32)
     return GaeResult(
@@ -939,6 +942,8 @@ class OracleMmpPpo:
         batch: PpoRolloutBatch,
         perm: Optional[np.ndarray] = None,
         update_norm: bool = True,
+        adv_ddof: int = 0,
+        precomputed_gae: Optional[GaeResult] = None,
     ) -> PpoUpdateTrace:
         """Run exact GAE + multi-epoch PPO update on an identical rollout batch."""
         cfg = self.cfg
@@ -960,16 +965,20 @@ class OracleMmpPpo:
         last_eval = self.evaluate_obs_and_actions(np.asarray(batch.last_obs, dtype=np.float32).reshape(N, L.O))
         last_values = last_eval["values"]
 
-        gae = compute_gae_fp32(
-            rewards=batch.rewards,
-            values=batch.old_values,
-            last_values=last_values,
-            dones=batch.dones,
-            time_outs=batch.time_outs,
-            gamma=cfg.gamma,
-            lam=cfg.lam,
-            backend=self.backend,
-        )
+        if precomputed_gae is not None:
+            gae = precomputed_gae
+        else:
+            gae = compute_gae_fp32(
+                rewards=batch.rewards,
+                values=batch.old_values,
+                last_values=last_values,
+                dones=batch.dones,
+                time_outs=batch.time_outs,
+                gamma=cfg.gamma,
+                lam=cfg.lam,
+                backend=self.backend,
+                adv_ddof=adv_ddof,
+            )
 
         if perm is None:
             perm_arr = np.arange(TN, dtype=np.int64)
