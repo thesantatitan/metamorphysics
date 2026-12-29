@@ -62,7 +62,9 @@ __global__ void k_post2(OpenArmEnvBuffers b, bool initial) {
     auto &e = b.episodes[i];
     auto p = b.physics[i];
     if (b.d_dones[i]) {
-        if (!initial) {
+        // Eval gives each world one vote, even if it fails and resets early.
+        if (!initial && (!b.evaluation || !e.counted)) {
+            e.counted = true;
             auto &m = b.d_eval_metrics[e.bucket];
             atomicAdd(&m.episodes, 1ULL);
             if (e.force_stop)
@@ -118,7 +120,7 @@ __global__ void reset_fixture(OpenArmEnvBuffers b) {
     }
     b.q[18 * i + 8] = b.q[18 * i + 7];
     b.q[18 * i + 17] = b.q[18 * i + 16];
-    float dr = .1f * (b.stage + 1);
+    float dr = b.evaluation ? 0.f : .1f * (b.stage + 1);
     const float base[5] = {.12f, .004f, .25f, .002f, .20f};
     for (int j = 0; j < 5; j++)
         b.params[10 * i + j] = base[j] * (1 + dr * noise(e.rng));

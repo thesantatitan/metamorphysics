@@ -4,6 +4,37 @@
 #include <iostream>
 using namespace openarm;
 namespace {
+void widening_test() {
+    constexpr int n = 128;
+    Environment env(n, 26);
+    auto b = env.b;
+    initialize(b, adapter(), 123, -1, nullptr);
+    // Exercise actual mmp_ppo inference on the same mixed reset observations.
+    auto forward = [](Net &net) {
+        net.set_mode(true, false);
+        net.act(0, nullptr);
+        Vec output(n * (ACTIONS + 1));
+        require(mmp_ppo_read_buf(net.handle(), 2, output.data()) == n * ACTIONS &&
+                    mmp_ppo_read_buf(net.handle(), 4, output.data() + n * ACTIONS) == n,
+                "read means and values");
+        return output;
+    };
+    for (int width : {64, 96}) {
+        auto a = config(n, 1, width, "fp32"), c = config(n, 1, width + 32, "fp32");
+        Net small(a, 1, b.d_obs, b.d_rewards, b.d_dones, b.d_timeouts, b.d_actions);
+        Net large(c, 2, b.d_obs, b.d_rewards, b.d_dones, b.d_timeouts, b.d_actions);
+        Layout src(small, a), dst(large, c);
+        small.set_params(src.initial(small.num_params(), 17));
+        auto before = forward(small);
+        State state(small);
+        state.widen(src, dst, large.num_params(), 29);
+        state.restore(large);
+        auto after = forward(large);
+        for (int i = 0; i < n * (ACTIONS + 1); ++i)
+            require(std::abs(before[i] - after[i]) <= 1e-6f,
+                    i < n * ACTIONS ? "actor changed on growth" : "critic changed on growth");
+    }
+}
 template <class T> T *memory(int n) {
     T *p;
     check(cudaMallocManaged(&p, sizeof(T) * n));
@@ -105,6 +136,11 @@ void task_test() {
         float expected = x > e.peak ? 1 : 0;
         require(score(e, p, 20000).progress == expected, "duplicate progress");
     }
+    p.bottle_tilt_deg = 30;
+    p.unwrapped_angle_rad = 4;
+    require(!score(e, p, 20000).progress, "tilted progress");
+    p.bottle_tilt_deg = 0;
+    require(!score(e, p, 20000).progress, "tilted progress credited after recovery");
     p.left_loaded_grasp = false;
     p.unwrapped_angle_rad = 8;
     require(!score(e, p, 20000).progress, "unloaded reward");
@@ -162,6 +198,7 @@ void task_test() {
 }
 } // namespace
 int main() try {
+    widening_test();
     task_test();
     hybrid_test(false);
     hybrid_test(true);

@@ -1,5 +1,6 @@
 """CPU regressions plus opt-in native CUDA tests using OPENARM_RL_BUILD."""
 
+import hashlib
 import json
 import os
 import subprocess
@@ -78,6 +79,36 @@ def test_shadow_return_and_exit():
         Switcher(n, torch.zeros(32))
 
 
+def test_masked_solver_nan_rows():
+    torch = pytest.importorskip("torch")
+    from openarm_mmp.surrogate import Switcher
+
+    switch = Switcher(2, torch.ones(32), window=2)
+    state = torch.zeros(2, 32)
+    extent = torch.ones(2, 3)
+    disturbed = torch.tensor([False, True])
+
+    def solver(mask, x, command):
+        actual = torch.full_like(x, float("nan"))
+        actual[mask] = x[mask] + 1
+        return actual, torch.zeros_like(mask)
+
+    for tick in range(5):
+        state, mask = switch.step(
+            lambda x, u: x + 1,
+            state,
+            torch.zeros(2, 16),
+            2 * extent,
+            extent,
+            disturbed,
+            solver,
+        )
+        assert mask.tolist() == [tick < 2, True]
+        assert torch.all(state == tick + 1)
+        assert torch.all(switch.sums == 0)
+        assert torch.isfinite(switch.shadow).all()
+
+
 @pytest.fixture
 def build():
     if not os.getenv("OPENARM_RL_BUILD"):
@@ -129,9 +160,19 @@ def test_kernels_and_parity(build):
 
 def test_handoff_and_checkpoint(build, tmp_path):
     prefix = tmp_path / "state"
-    rows = run(
+    results = run(
         build, "ablate", "--iterations", "9", "--save", prefix, "--precision", "fp32"
     )
+    rows = [r for r in results if r["mode"] == "train"]
+    evaluations = [r for r in results if r["mode"] == "eval"]
+    assert [r["arm"] for r in evaluations] == list(ARMS)
+    assert [r["width"] for r in evaluations] == [128, 64, 128]
+    for r in evaluations:
+        path = prefix.with_suffix("." + r["arm"])
+        assert r["stage"] == 2 and r["graph"] == 1
+        assert r["adam_step"] == 72 and r["norm_count"] == 4608
+        assert r["checkpoint_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+        assert all(m["episodes"] == m["timeouts"] == 32 for m in r["buckets"].values())
     assert [r["stage"] for r in rows] == [0, 1, 2, 0, 2]
     assert [r["adam_step"] for r in rows] == [24, 48, 72, 72, 72]
     assert [r["norm_count"] for r in rows] == [1536, 3072, 4608, 4608, 4608]
@@ -155,5 +196,19 @@ def test_handoff_and_checkpoint(build, tmp_path):
     )[0]
     assert row["adam_step"] == 96 and row["norm_count"] == 6144
     assert [m["episodes"] for m in row["buckets"].values()] == [256, 0, 0, 0]
+    fast = prefix.with_suffix(".fast_only")
+    repeat = run(build, "eval", "--load", fast, "--precision", "fp32")[0]
+    for key in (
+        "width",
+        "stage",
+        "adam_step",
+        "norm_count",
+        "checkpoint_sha256",
+        "buckets",
+    ):
+        assert repeat[key] == evaluations[1][key]
     with pytest.raises(subprocess.CalledProcessError):
-        run(build, "train", "--stage", "0", "--load", path)
+        run(build, "eval", "--stage", "0", "--load", fast)
+    path.write_bytes(path.read_bytes()[:24])
+    with pytest.raises(subprocess.CalledProcessError):
+        run(build, "eval", "--load", path)

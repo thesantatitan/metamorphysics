@@ -87,7 +87,9 @@ class Switcher:
         result = torch.where(analytical[:, None], actual, pred)
         self.shadow.copy_(pred)
         self.frames += analytical.long()
-        self.sums += ((pred - actual) / self.scale).square().reshape(-1, 4, 8).sum(-1)
+        # The masked solver may leave skipped rows undefined, including NaNs.
+        err_sq = ((pred - actual) / self.scale).square().reshape(-1, 4, 8).sum(-1)
+        self.sums += torch.where(analytical[:, None], err_sq, 0.0)
         bad = (self.sums > 2 * self.frames[:, None]).any(-1) | ~torch.isfinite(
             self.sums
         ).all(-1)

@@ -20,7 +20,7 @@ __global__ void reset_home(OpenArmEnvBuffers b, OpenArmEnvBuffers home) {
 #undef COPY_ROW
     // Unmeasured resistance terms (unverified_placeholder), in Task 2 order.
     auto &rng = b.episodes[i].rng;
-    for (int j = 0; j < 5; j++) {
+    for (int j = 0; !b.evaluation && j < 5; j++) {
         rng = 1664525u * rng + 1013904223u;
         b.params[i * 10 + j] *= 1.f + .1f * (1 + b.stage) * (float(rng >> 8) / 8388608.f - 1);
     }

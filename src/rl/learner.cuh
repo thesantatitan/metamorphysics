@@ -77,6 +77,10 @@ struct State {
     Vec p, m, v, norm;
     float step_lr[2]{};
     double count = 0;
+    bool operator==(const State &other) const {
+        return p == other.p && m == other.m && v == other.v && norm == other.norm && count == other.count &&
+               step_lr[0] == other.step_lr[0] && step_lr[1] == other.step_lr[1];
+    }
     explicit State(Net &net) : p(net.get_params()), m(p.size()), v(p.size()), norm(3 * OBS) {
         require(mmp_ppo_get_optim(net.handle(), m.data(), v.data(), step_lr) &&
                     mmp_ppo_get_norm(net.handle(), norm.data(), &count),

@@ -14,7 +14,7 @@ namespace {
 struct Options {
     int n = 4096, t = 8, horizon = -1, bucket = -2, seed = 17;
     std::string precision = "fp32", load, save, trace;
-    bool eager = false, sim = false;
+    bool eager = false, sim = false, eval = false;
     std::vector<std::pair<int, int>> stages;
     Options(int argc, char **argv) {
         std::map<std::string, int *> ints = {{"--worlds", &n},
@@ -26,6 +26,10 @@ struct Options {
             {"--precision", &precision}, {"--load", &load}, {"--save", &save}, {"--trace", &trace}};
         for (int i = 1; i < argc; i++) {
             std::string opt = argv[i];
+            if (opt == "--eval") {
+                eval = true;
+                continue;
+            }
             if (opt == "--sim") {
                 sim = true;
                 continue;
@@ -54,14 +58,29 @@ struct Options {
             horizon = sim ? 4096 : 128;
         if (bucket == -2)
             bucket = sim ? 0 : -1;
-        if (stages.empty())
-            stages.emplace_back(0, 11);
         require(n >= 32 && n <= 65536 && t >= 1 && t <= 256 && (n * t) % 4 == 0 && horizon > 0,
                 "worlds/steps/horizon");
+        if (eval) {
+            require(!load.empty(), "--eval requires --load");
+            if (stages.empty())
+                stages.emplace_back(2, 1 + (horizon - 1) / t);
+            require(stages.size() == 1 && stages[0].first == 2, "evaluation requires stage 2");
+        } else if (stages.empty())
+            stages.emplace_back(0, 11);
     }
 };
 
-void checkpoint(State &state, int stage, std::string path, bool save) {
+// OAP1 files encode the architecture as the original curriculum index.
+// Preserve that encoding across physics changes, including old checkpoints.
+constexpr int widths[] = {64, 96, 128};
+int checkpoint_arch(const std::string &path) {
+    std::ifstream f(path, std::ios::binary);
+    uint32_t header[2];
+    require(f.read(reinterpret_cast<char *>(header), sizeof header) &&
+                header[0] == 0x4f415031u && header[1] < std::size(widths), "checkpoint header");
+    return header[1];
+}
+void checkpoint(State &state, int arch, std::string path, bool save) {
     // Fixed-size learner checkpoint. Live physics is retained on handoff but
     // deliberately reset on a separate training invocation.
     std::string file = save ? path + ".part" : path;
@@ -73,9 +92,9 @@ void checkpoint(State &state, int stage, std::string path, bool save) {
         else
             f.read((char *)p, bytes);
     };
-    uint32_t header[] = {0x4f415031u, unsigned(stage), unsigned(state.p.size()), OBS};
+    uint32_t header[] = {0x4f415031u, unsigned(arch), unsigned(state.p.size()), OBS};
     io(header, sizeof header);
-    require(header[0] == 0x4f415031u && header[1] == stage && header[2] == state.p.size() &&
+    require(header[0] == 0x4f415031u && header[1] == arch && header[2] == state.p.size() &&
                 header[3] == OBS,
             "checkpoint mismatch");
     io(state.step_lr, sizeof(state.step_lr));
@@ -152,42 +171,50 @@ int main(int argc, char **argv) try {
     require(!opts.sim, "build with Task 2 first");
 #endif
     b.stage = opts.stages.front().first;
+    b.evaluation = opts.eval;
+    int arch = opts.load.empty() ? b.stage : checkpoint_arch(opts.load);
     initialize(b, backend, opts.seed, opts.bucket, s);
     check(cudaStreamSynchronize(s));
     std::unique_ptr<State> previous;
     std::unique_ptr<Layout> source;
     for (auto [stage, iterations] : opts.stages) {
         b.stage = stage;
-        int width = 64 + 32 * stage;
+        if (previous)
+            arch = std::max(arch, stage);
+        int width = widths[arch];
         auto cfg = config(b.n, opts.t, width, opts.precision);
         Net net(cfg, opts.seed + stage, b.d_obs, b.d_rewards, b.d_dones, b.d_timeouts, b.d_actions);
         Layout layout(net, cfg);
         if (previous) {
-            previous->widen(*source, layout, net.num_params(), opts.seed + stage);
+            if (source->width < width)
+                previous->widen(*source, layout, net.num_params(), opts.seed + stage);
             previous->restore(net);
             State back(net);
-            require(back.p == previous->p && back.m == previous->m && back.v == previous->v &&
-                        back.norm == previous->norm && back.count == previous->count &&
-                        back.step_lr[0] == previous->step_lr[0] && back.step_lr[1] == previous->step_lr[1],
-                    "handoff state mismatch");
+            require(back == *previous, "handoff state mismatch");
         } else if (!opts.load.empty()) {
-            State saved(net);
-            checkpoint(saved, stage, opts.load, false);
-            saved.restore(net);
+            previous = std::make_unique<State>(net);
+            checkpoint(*previous, arch, opts.load, false);
+            previous->restore(net);
         } else
             net.set_params(layout.initial(net.num_params(), opts.seed));
+        if (opts.eval)
+            net.set_mode(true, false);
         check(cudaMemsetAsync(b.d_eval_metrics, 0, 4 * sizeof(Metrics), s));
         auto iteration = [&] {
-            net.begin_iter(s);
+            if (!opts.eval)
+                net.begin_iter(s);
             for (int t = 0; t < opts.t; t++) {
                 net.act(t, s);
                 step_env_kernel(b, backend, s);
-                net.process(t, s);
+                if (!opts.eval)
+                    net.process(t, s);
             }
-            net.returns(s);
-            net.update(s);
+            if (!opts.eval) {
+                net.returns(s);
+                net.update(s);
+            }
         };
-        iteration(); // one real training iteration per stage, counted but untimed
+        iteration(); // one real rollout per stage, counted but untimed
         check(cudaStreamSynchronize(s));
         cudaGraphExec_t exec = opts.eager ? nullptr : capture(s, iteration);
         cudaEvent_t start, end;
@@ -208,7 +235,10 @@ int main(int argc, char **argv) try {
         check(cudaEventDestroy(end));
         if (exec)
             check(cudaGraphExecDestroy(exec));
-        previous = std::make_unique<State>(net);
+        auto result = std::make_unique<State>(net);
+        if (opts.eval)
+            require(*result == *previous, "evaluation changed learner state");
+        previous = std::move(result);
         source = std::make_unique<Layout>(layout);
         Metrics metrics[4];
         check(cudaMemcpy(metrics, b.d_eval_metrics, sizeof(metrics), cudaMemcpyDeviceToHost));
@@ -216,6 +246,7 @@ int main(int argc, char **argv) try {
             std::all_of(previous->p.begin(), previous->p.end(), [](float x) { return std::isfinite(x); }),
             "nonfinite policy");
         std::cout << "{\"backend\":\"" << (opts.sim ? "openarm" : "fixture") << "\",\"stage\":" << stage
+                  << ",\"mode\":\"" << (opts.eval ? "eval" : "train") << "\",\"seed\":" << opts.seed
                   << ",\"width\":" << width << ",\"precision\":\"" << opts.precision
                   << "\",\"graph\":" << !opts.eager << ",\"worlds\":" << b.n
                   << ",\"iterations\":" << iterations << ",\"adam_step\":" << previous->step_lr[0]
@@ -234,7 +265,7 @@ int main(int argc, char **argv) try {
         std::cout << "}}" << std::endl;
     }
     if (!opts.save.empty())
-        checkpoint(*previous, b.stage, opts.save, true);
+        checkpoint(*previous, arch, opts.save, true);
     if (!opts.trace.empty())
         write_trace(opts.trace, b);
     if (!opts.sim)

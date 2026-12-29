@@ -1,6 +1,7 @@
 """Native CUDA-graph trainer, eager PyTorch benchmark and parity check."""
 
 import argparse
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -262,7 +263,7 @@ def torch_benchmark(build, n, t, iterations, horizon):
         lib.fixture_destroy(handle)
 
 
-def native(build, args, stages, save=None, eager=False, trace=None):
+def native(build, args, stages, save=None, eager=False, trace=None, *, evaluate=None):
     cmd = [
         str(build / "openarm_ppo_graph"),
         "--worlds",
@@ -279,7 +280,9 @@ def native(build, args, stages, save=None, eager=False, trace=None):
     if args.sim:
         cmd.append("--sim")
     cmd += ["--bucket", str(args.bucket)]
-    if args.load:
+    if evaluate is not None:
+        cmd += ["--eval", "--load", str(evaluate)]
+    elif args.load:
         cmd += ["--load", str(args.load)]
     if save:
         cmd += ["--save", str(save)]
@@ -292,6 +295,42 @@ def native(build, args, stages, save=None, eager=False, trace=None):
     return [
         json.loads(row) for row in subprocess.check_output(cmd, text=True).splitlines()
     ]
+
+
+def checkpoint_sha256(path):
+    with path.open("rb") as checkpoint:
+        return hashlib.file_digest(checkpoint, "sha256").hexdigest()
+
+
+def evaluate_checkpoint(build, args, path):
+    # Native --eval runs enough rollouts for every initial world to finish.
+    digest = checkpoint_sha256(path)
+    (row,) = native(build, args, [], evaluate=path)
+    if (
+        row["mode"] != "eval"
+        or row["stage"] != 2
+        or sum(m["episodes"] for m in row["buckets"].values()) != args.worlds
+        or checkpoint_sha256(path) != digest
+    ):
+        raise RuntimeError("incomplete or inconsistent final evaluation")
+    return {**row, "checkpoint_sha256": digest}
+
+
+def ablate(build, args):
+    from .curriculum import ARMS, schedule
+
+    with tempfile.TemporaryDirectory() as directory:
+        prefix = args.save or Path(directory) / "checkpoint"
+        for arm in ARMS:
+            path = prefix.with_name(prefix.name + "." + arm)
+            rows = native(build, args, schedule(arm, args.iterations), path)
+            final = evaluate_checkpoint(build, args, path)
+            for key in ("width", "adam_step", "norm_count"):
+                if final[key] != rows[-1][key]:
+                    raise RuntimeError(f"{arm} evaluation changed {key}")
+            rows[-1]["checkpoint_sha256"] = final["checkpoint_sha256"]
+            for row in [*rows, final]:
+                print(json.dumps({"arm": arm, **row}), flush=True)
 
 
 def equivalence(build, args):
@@ -334,7 +373,8 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "mode", choices=["train", "ablate", "parity", "equivalence", "benchmark"]
+        "mode",
+        choices=["train", "eval", "ablate", "parity", "equivalence", "benchmark"],
     )
     parser.add_argument("--build", type=Path, default=Path("build/src/rl"))
     parser.add_argument("--arm", choices=ARMS, default="curriculum")
@@ -365,14 +405,17 @@ def main():
     if args.horizon is None:
         args.horizon = 4096 if args.sim else 128
     if (
-        args.iterations < 3
+        (args.mode != "eval" and args.iterations < 3)
         or args.worlds < 32
         or args.steps < 1
         or args.horizon < 1
         or args.worlds * args.steps % 4
     ):
         parser.error("invalid iterations, horizon or batch size")
-    if args.mode != "train" and (args.load or args.stage is not None):
+    if args.mode == "eval":
+        if not args.load or args.save or args.stage not in (None, 2):
+            parser.error("eval requires --load and always uses stage 2 without saving")
+    elif args.mode != "train" and (args.load or args.stage is not None):
         parser.error("load/stage require train")
     if args.sim and args.bucket not in (None, BUCKETS[0]):
         parser.error("solver supports home only")
@@ -382,7 +425,11 @@ def main():
         else (0 if args.sim else -1)
     )
     build = args.build
-    if args.mode == "parity":
+    if args.mode == "eval":
+        print(json.dumps(evaluate_checkpoint(build, args, args.load)))
+    elif args.mode == "ablate":
+        ablate(build, args)
+    elif args.mode == "parity":
         with tempfile.TemporaryDirectory() as d:
             trace = Path(d) / "probe.bin"
             for resume in (False, True):
@@ -414,20 +461,19 @@ def main():
             )
         )
     else:
-        for arm in ARMS if args.mode == "ablate" else [args.arm]:
-            stages = (
-                schedule(arm, args.iterations)
-                if args.stage is None
-                else [Stage(args.stage, args.iterations)]
+        stages = (
+            schedule(args.arm, args.iterations)
+            if args.stage is None
+            else [Stage(args.stage, args.iterations)]
+        )
+        rows = native(build, args, stages, args.save)
+        if args.save:
+            rows[-1]["checkpoint_sha256"] = checkpoint_sha256(args.save)
+        for row in rows:
+            print(
+                json.dumps({"arm": args.arm if args.stage is None else "fixed", **row}),
+                flush=True,
             )
-            path = args.save
-            if path and args.mode == "ablate":
-                path = path.with_name(path.name + "." + arm)
-            for row in native(build, args, stages, path):
-                print(
-                    json.dumps(dict(arm=arm if args.stage is None else "fixed", **row)),
-                    flush=True,
-                )
 
 
 if __name__ == "__main__":

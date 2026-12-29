@@ -28,7 +28,7 @@ struct Physics {
 struct Episode {
     int bucket, steps, hold_us;
     float peak;
-    bool released, invalid, previous_loaded, force_stop, penetration;
+    bool released, invalid, previous_loaded, force_stop, penetration, counted;
     unsigned rng;
 };
 struct Metrics {
@@ -74,12 +74,14 @@ __host__ __device__ inline Result score(Episode &e, const Physics &p, int dt_us)
     e.previous_loaded = loaded;
     bool holding = !e.invalid && holding_pose(p);
     e.hold_us = holding ? (e.hold_us >= 500000 ? 500000 : e.hold_us + dt_us) : 0;
-    return {eligible && p.cap_attached ? delta : 0.f, !e.invalid && full_success(p, e.hold_us * 1.e-6f),
+    return {eligible && p.cap_attached && p.bottle_tilt_deg < 30.f ? delta : 0.f,
+            !e.invalid && full_success(p, e.hold_us * 1.e-6f),
             e.invalid};
 }
 
 struct OpenArmEnvBuffers {
     int n, horizon, dt_us, stage;
+    bool evaluation;
     float *d_obs, *d_critic_obs, *d_actions, *d_rewards; // shared obs, action stride ACTION_ROW
     unsigned char *d_dones, *d_timeouts;
     Metrics *d_eval_metrics; // four, by immutable episode start
