@@ -1,0 +1,45 @@
+{
+  "robot": {
+    "provenance": "openarm_v1_urdf",
+    "urdf": "/home/devrajput/metamorphysics-assets/sim-workflows-testing/assets/robot/openarm_v1.urdf",
+    "joint_order": ["left_joint_1", "left_joint_2", "left_joint_3", "left_joint_4", "left_joint_5", "left_joint_6", "left_joint_7", "left_finger_joint1", "right_joint_1", "right_joint_2", "right_joint_3", "right_joint_4", "right_joint_5", "right_joint_6", "right_joint_7", "right_finger_joint1"],
+    "single_finger_limits_m": [0, 0.05],
+    "finger_damping_ns_m": 60.5,
+    "finger_friction_n": 9.26
+  },
+  "sensors": {
+    "provenance": "dec9_calib",
+    "calibration_root": "/home/devrajput/metamorphysics-assets/anvil-newstack/calibrations",
+    "cameras": ["chest_cam", "waist_cam", "left_wrist_cam", "right_wrist_cam"],
+    "software_joint_offsets_rad": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  },
+  "drive": {
+    "provenance": "anvil2_sysid",
+    "jaw_m_per_motor_rad": -0.017494894507811398,
+    "kp_max": 500.0,
+    "kd_max": 5.0,
+    "home_arm_rad": [0, 0, 0, 1.5707963267948966, 0, 0, 0]
+  },
+  "replay": {
+    "provenance": "unverified_placeholder",
+    "jaw_rotor_kg_m2": 0.002,
+    "max_step_s": 0.002,
+    "home_min_finger_m": 0.045,
+    "home_max_joint_error_rad": 0.04,
+    "home_max_speed_rad_s": 0.1,
+    "home_window_s": 0.1,
+    "divergence_joint_rad": 0.06,
+    "divergence_tcp_m": 0.02,
+    "divergence_finger_m": 0.005
+  },
+  "geometry": {
+    "provenance": "din_168_1",
+    "source": "SPEC.md DIN 168-1 plus user measurements",
+    "glass_radius_m": 0.028,
+    "glass_height_m": 0.1,
+    "cap_radius_m": 0.027,
+    "cap_height_m": 0.025,
+    "closed_height_m": 0.105,
+    "mass_kg": 0.115
+  }
+}

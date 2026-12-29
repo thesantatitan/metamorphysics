@@ -1,0 +1,937 @@
+{
+  "provenance": "anvil2_sysid",
+  "joints": [
+    {
+      "name": "left_joint_1",
+      "provenance": "anvil2_sysid",
+      "samples": 3995,
+      "coulomb_nm": 0.8174612018785903,
+      "viscous_nm_s_rad": 0.7242833531198976,
+      "armature_kg_m2": 0.18777340102053328,
+      "velocity_lpf_s": 0.004735555500562368,
+      "lag_samples": 2637,
+      "inverse_local_bias_nm": -0.4104629444908808,
+      "inverse_estimate": [
+        0.7334654973092192,
+        2.5614507174103742e-05,
+        8.563492508400257e-31
+      ]
+    },
+    {
+      "name": "left_joint_2",
+      "provenance": "anvil2_sysid",
+      "samples": 3747,
+      "coulomb_nm": 0.736653358780711,
+      "viscous_nm_s_rad": 0.060626531136703576,
+      "armature_kg_m2": 0.057126357902199526,
+      "velocity_lpf_s": 0.004707237655476569,
+      "lag_samples": 2522,
+      "inverse_local_bias_nm": 0.4322951958436883,
+      "inverse_estimate": [
+        0.6221723796968699,
+        0.3014260338363497,
+        2.645304431618826e-18
+      ]
+    },
+    {
+      "name": "left_joint_3",
+      "provenance": "anvil2_sysid",
+      "samples": 3128,
+      "coulomb_nm": 1.1237045818446667,
+      "viscous_nm_s_rad": 0.37506541923789927,
+      "armature_kg_m2": 0.16240204709029074,
+      "velocity_lpf_s": 0.005052685270605265,
+      "lag_samples": 1696,
+      "inverse_local_bias_nm": -0.20628901382502032,
+      "inverse_estimate": [
+        1.083269437883304,
+        8.055807214957551e-16,
+        2.5689199792227424e-19
+      ]
+    },
+    {
+      "name": "left_joint_4",
+      "provenance": "anvil2_sysid",
+      "samples": 1677,
+      "coulomb_nm": 1.2806887780106984,
+      "viscous_nm_s_rad": 1.4176964601319826,
+      "armature_kg_m2": 0.06667772668836203,
+      "velocity_lpf_s": 0.004955653182295098,
+      "lag_samples": 1332,
+      "inverse_local_bias_nm": -0.00625627434030624,
+      "inverse_estimate": [
+        1.0854447445629727,
+        2.024873217029922,
+        0.008295713475153323
+      ]
+    },
+    {
+      "name": "left_joint_5",
+      "provenance": "anvil2_sysid",
+      "samples": 3977,
+      "coulomb_nm": 0.18347094149303111,
+      "viscous_nm_s_rad": 0.09222775846955589,
+      "armature_kg_m2": 0.007638766935866209,
+      "velocity_lpf_s": 0.004819634497618443,
+      "lag_samples": 3583,
+      "inverse_local_bias_nm": -0.0928468633757703,
+      "inverse_estimate": [
+        0.1764060139312058,
+        0.04338607092148566,
+        0.0029900179951571964
+      ]
+    },
+    {
+      "name": "left_joint_6",
+      "provenance": "anvil2_sysid",
+      "samples": 4173,
+      "coulomb_nm": 0.20179866642408584,
+      "viscous_nm_s_rad": 0.07531622027947682,
+      "armature_kg_m2": 0.0013424888451630257,
+      "velocity_lpf_s": 0.004883556267061951,
+      "lag_samples": 3508,
+      "inverse_local_bias_nm": -0.012887802189100963,
+      "inverse_estimate": [
+        0.15742545093313565,
+        0.15473554669852954,
+        1.4652041734162374e-18
+      ]
+    },
+    {
+      "name": "left_joint_7",
+      "provenance": "anvil2_sysid",
+      "samples": 4259,
+      "coulomb_nm": 0.19977994516513142,
+      "viscous_nm_s_rad": 0.056570683594821425,
+      "armature_kg_m2": 0.005383391809720889,
+      "velocity_lpf_s": 0.004806061074541675,
+      "lag_samples": 3572,
+      "inverse_local_bias_nm": 0.06594703084085261,
+      "inverse_estimate": [
+        0.17581080919492328,
+        0.08075947628324497,
+        3.359349722793244e-15
+      ]
+    },
+    {
+      "name": "right_joint_1",
+      "provenance": "anvil2_sysid",
+      "samples": 3770,
+      "coulomb_nm": 0.9620098024610658,
+      "viscous_nm_s_rad": 0.2834288039430297,
+      "armature_kg_m2": 0.14868918802238043,
+      "velocity_lpf_s": 0.004923460041351189,
+      "lag_samples": 2346,
+      "inverse_local_bias_nm": 0.2517039583743666,
+      "inverse_estimate": [
+        0.8427008396931855,
+        1.5229214562914134e-08,
+        3.4905256858212883e-25
+      ]
+    },
+    {
+      "name": "right_joint_2",
+      "provenance": "anvil2_sysid",
+      "samples": 3502,
+      "coulomb_nm": 0.8575993582005123,
+      "viscous_nm_s_rad": 1.3063685751020837,
+      "armature_kg_m2": 0.02377605825535148,
+      "velocity_lpf_s": 0.0047060322143575905,
+      "lag_samples": 2426,
+      "inverse_local_bias_nm": -0.6075136761555544,
+      "inverse_estimate": [
+        0.9496750183792929,
+        0.0655757316514962,
+        7.69013780658999e-17
+      ]
+    },
+    {
+      "name": "right_joint_3",
+      "provenance": "anvil2_sysid",
+      "samples": 1298,
+      "coulomb_nm": 1.3309296623973688,
+      "viscous_nm_s_rad": 0.07319427821429869,
+      "armature_kg_m2": 0.1970711606430524,
+      "velocity_lpf_s": 0.004832959393422636,
+      "lag_samples": 1280,
+      "inverse_local_bias_nm": 0.23122179667615578,
+      "inverse_estimate": [
+        0.9963621471764292,
+        4.244871500665508,
+        5.809960566952752e-28
+      ]
+    },
+    {
+      "name": "right_joint_4",
+      "provenance": "anvil2_sysid",
+      "samples": 3838,
+      "coulomb_nm": 1.4958152483180758,
+      "viscous_nm_s_rad": 0.9491633553405845,
+      "armature_kg_m2": 0.07891635935527491,
+      "velocity_lpf_s": 0.004985191280693374,
+      "lag_samples": 1865,
+      "inverse_local_bias_nm": 0.13515767552346755,
+      "inverse_estimate": [
+        1.525082408326201,
+        5.241620173204645e-15,
+        2.6118002628515384e-19
+      ]
+    },
+    {
+      "name": "right_joint_5",
+      "provenance": "anvil2_sysid",
+      "samples": 3911,
+      "coulomb_nm": 0.19410019522952493,
+      "viscous_nm_s_rad": 0.009912702538905194,
+      "armature_kg_m2": 0.010097831240223704,
+      "velocity_lpf_s": 0.00493999549930938,
+      "lag_samples": 3521,
+      "inverse_local_bias_nm": 0.06484488430374725,
+      "inverse_estimate": [
+        0.1775804638014958,
+        0.0617114403500454,
+        0.004708680931175802
+      ]
+    },
+    {
+      "name": "right_joint_6",
+      "provenance": "anvil2_sysid",
+      "samples": 7593,
+      "coulomb_nm": 0.20447208819199414,
+      "viscous_nm_s_rad": 0.05965398814575984,
+      "armature_kg_m2": 0.001888003213111611,
+      "velocity_lpf_s": 0.004909352687027933,
+      "lag_samples": 5744,
+      "inverse_local_bias_nm": 0.02319363451948955,
+      "inverse_estimate": [
+        0.21034595384439264,
+        2.1008558919100004e-09,
+        8.380708977109958e-36
+      ]
+    },
+    {
+      "name": "right_joint_7",
+      "provenance": "anvil2_sysid",
+      "samples": 4446,
+      "coulomb_nm": 0.19540868109124365,
+      "viscous_nm_s_rad": 0.015231253224825103,
+      "armature_kg_m2": 0.008619189373397604,
+      "velocity_lpf_s": 0.004933155179003589,
+      "lag_samples": 3824,
+      "inverse_local_bias_nm": 0.01546041381627434,
+      "inverse_estimate": [
+        0.17487936376310356,
+        0.056762465491025545,
+        2.7807243641066497e-13
+      ]
+    }
+  ],
+  "train": [
+    "actuator-sysid-stationary/0001.mcap",
+    "actuator-sysid-chirp-left-j1/0001.mcap",
+    "actuator-sysid-chirp-left-j2/0001.mcap",
+    "actuator-sysid-chirp-left-j3/0001.mcap",
+    "actuator-sysid-chirp-left-j4/0001.mcap",
+    "actuator-sysid-chirp-left-j5/0001.mcap",
+    "actuator-sysid-chirp-left-j6/0001.mcap",
+    "actuator-sysid-chirp-left-j7/0002.mcap",
+    "actuator-sysid-chirp-right-j1/0001.mcap",
+    "actuator-sysid-chirp-right-j2/0001.mcap",
+    "actuator-sysid-chirp-right-j3/0001.mcap",
+    "actuator-sysid-chirp-right-j4/0001.mcap",
+    "actuator-sysid-chirp-right-j5/0001.mcap",
+    "actuator-sysid-chirp-right-j6/0003.mcap",
+    "actuator-sysid-chirp-right-j7/0001.mcap",
+    "actuator-sysid-friction-left-j1/0002.mcap",
+    "actuator-sysid-friction-left-j2/0001.mcap",
+    "actuator-sysid-friction-left-j3/0001.mcap",
+    "actuator-sysid-friction-left-j5/0001.mcap",
+    "actuator-sysid-friction-left-j6/0001.mcap",
+    "actuator-sysid-friction-left-j7/0001.mcap",
+    "actuator-sysid-friction-right-j1/0001.mcap",
+    "actuator-sysid-friction-right-j2/0001.mcap",
+    "actuator-sysid-friction-right-j4/0001.mcap",
+    "actuator-sysid-friction-right-j5/0001.mcap",
+    "actuator-sysid-friction-right-j6/0001.mcap",
+    "actuator-sysid-friction-right-j7/0001.mcap"
+  ],
+  "stationary_qd_std_rad_s": [
+    0.00912523509665635,
+    0.009332263453106938,
+    0.002793347727061213,
+    0.0023994090050091436,
+    0.008715254557335713,
+    0.009765046584477906,
+    0.009082316578030108,
+    0.0067229688301200215,
+    0.008952763983708879,
+    0.002244602783008695,
+    0.0024450524071832156,
+    0.010231896238454644,
+    0.008402393405425045,
+    0.008662492490963479
+  ],
+  "gravity": {
+    "provenance": "dec9_calib",
+    "scale": [
+      0.737,
+      1.0743,
+      0.7813,
+      0.7993,
+      0.8645,
+      0.7536,
+      0.6074,
+      0.7462,
+      1.0753,
+      0.6925,
+      0.753,
+      0.8395,
+      0.7605,
+      0.5867
+    ]
+  },
+  "wire": {
+    "provenance": "anvil2_sysid",
+    "kp_max": 500.0,
+    "kd_max": 5.0
+  },
+  "episodes": [
+    {
+      "path": "actuator-sysid-stationary/0001.mcap",
+      "split": "train",
+      "samples": 203,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.006297960529485701,
+        "velocity_rad_s": 0.0149770128295853,
+        "finger_m": 0.001183059326960124,
+        "tcp_m": 0.003840682899282345
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j1/0001.mcap",
+      "split": "train",
+      "samples": 4844,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004199775211890751,
+        "velocity_rad_s": 0.016080906491933264,
+        "finger_m": 0.0006405071312095503,
+        "tcp_m": 0.0021642161708502945,
+        "excited_rad": 0.00256744592731028,
+        "excited_rad_s": 0.03294527249255459
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j2/0001.mcap",
+      "split": "train",
+      "samples": 4840,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.00398973942524921,
+        "velocity_rad_s": 0.015831656980360327,
+        "finger_m": 0.0006405898152815913,
+        "tcp_m": 0.002127003470279351,
+        "excited_rad": 0.004705833600434436,
+        "excited_rad_s": 0.030759690360815793
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j3/0001.mcap",
+      "split": "train",
+      "samples": 4851,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004015568148998997,
+        "velocity_rad_s": 0.02238663998223624,
+        "finger_m": 0.0006404952211457719,
+        "tcp_m": 0.002040478356707696,
+        "excited_rad": 0.002981421057762,
+        "excited_rad_s": 0.06590876914715083
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j4/0001.mcap",
+      "split": "train",
+      "samples": 4850,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004883124584293605,
+        "velocity_rad_s": 0.01583867874207372,
+        "finger_m": 0.0006406862291050886,
+        "tcp_m": 0.0046256176938528955,
+        "excited_rad": 0.003639085176088677,
+        "excited_rad_s": 0.034982162167803324
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j5/0001.mcap",
+      "split": "train",
+      "samples": 4845,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.005089358603367357,
+        "velocity_rad_s": 0.01966893330150343,
+        "finger_m": 0.0006405275953871,
+        "tcp_m": 0.00454063864658265,
+        "excited_rad": 0.005122103847425417,
+        "excited_rad_s": 0.061760780638347966
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j6/0001.mcap",
+      "split": "train",
+      "samples": 4846,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.005003806019516542,
+        "velocity_rad_s": 0.02144553715402842,
+        "finger_m": 0.0006404816924511187,
+        "tcp_m": 0.004416683602637242,
+        "excited_rad": 0.002992735540250748,
+        "excited_rad_s": 0.06752983210893503
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j7/0002.mcap",
+      "split": "train",
+      "samples": 4844,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004945126046491684,
+        "velocity_rad_s": 0.017036275280220652,
+        "finger_m": 0.0006403506179088222,
+        "tcp_m": 0.004434089858506355,
+        "excited_rad": 0.0030699187096137554,
+        "excited_rad_s": 0.04790272839533176
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j1/0001.mcap",
+      "split": "train",
+      "samples": 4843,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.003690702797530911,
+        "velocity_rad_s": 0.018264245185120303,
+        "finger_m": 0.0006405074115663288,
+        "tcp_m": 0.001524914468571975,
+        "excited_rad": 0.0028993486604891984,
+        "excited_rad_s": 0.03090598098296845
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j2/0001.mcap",
+      "split": "train",
+      "samples": 4841,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.00373758302950135,
+        "velocity_rad_s": 0.014311704719561237,
+        "finger_m": 0.0006406005668190693,
+        "tcp_m": 0.0015462139612742632,
+        "excited_rad": 0.003803126956819258,
+        "excited_rad_s": 0.02566692387352391
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j3/0001.mcap",
+      "split": "train",
+      "samples": 4840,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004209776618756435,
+        "velocity_rad_s": 0.02440873700489129,
+        "finger_m": 0.000640481378893104,
+        "tcp_m": 0.0019153914097829506,
+        "excited_rad": 0.0035677402065573483,
+        "excited_rad_s": 0.07127906747269522
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j4/0001.mcap",
+      "split": "train",
+      "samples": 4843,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004098762298083214,
+        "velocity_rad_s": 0.016397314960080664,
+        "finger_m": 0.0006404581350994719,
+        "tcp_m": 0.0023199419651230638,
+        "excited_rad": 0.00428491247199121,
+        "excited_rad_s": 0.03919824360075747
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j5/0001.mcap",
+      "split": "train",
+      "samples": 4844,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0035777735231557316,
+        "velocity_rad_s": 0.021008256133675178,
+        "finger_m": 0.0006406230512322275,
+        "tcp_m": 0.0013221332861383388,
+        "excited_rad": 0.005638999180455337,
+        "excited_rad_s": 0.06770563192320551
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j6/0003.mcap",
+      "split": "train",
+      "samples": 4845,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0056166621297090965,
+        "velocity_rad_s": 0.01876918663141349,
+        "finger_m": 0.000640675980395443,
+        "tcp_m": 0.005471211547388937,
+        "excited_rad": 0.003489750177141268,
+        "excited_rad_s": 0.05581194607707643
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j7/0001.mcap",
+      "split": "train",
+      "samples": 4839,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0032505975419518016,
+        "velocity_rad_s": 0.016440828299824118,
+        "finger_m": 0.0006406249289427329,
+        "tcp_m": 0.0013700588622713227,
+        "excited_rad": 0.0026543685524445236,
+        "excited_rad_s": 0.04618958823241215
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j1/0002.mcap",
+      "split": "train",
+      "samples": 2691,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004205536065579907,
+        "velocity_rad_s": 0.016125844324838105,
+        "finger_m": 0.0006396859640301791,
+        "tcp_m": 0.0023147287270459055,
+        "excited_rad": 0.002987368719729614,
+        "excited_rad_s": 0.037340508158113433
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j2/0001.mcap",
+      "split": "train",
+      "samples": 2690,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004489665613702413,
+        "velocity_rad_s": 0.015661630272329807,
+        "finger_m": 0.0006397766870762933,
+        "tcp_m": 0.0030643754469400876,
+        "excited_rad": 0.00485874675480471,
+        "excited_rad_s": 0.03717152715698726
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j3/0001.mcap",
+      "split": "train",
+      "samples": 2681,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004715836051135587,
+        "velocity_rad_s": 0.014383861986483221,
+        "finger_m": 0.0006397732363653667,
+        "tcp_m": 0.00327021992900455,
+        "excited_rad": 0.006086112887955626,
+        "excited_rad_s": 0.03251894528158009
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j4/0001.mcap",
+      "split": "held_out",
+      "samples": 2725,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004763277705089484,
+        "velocity_rad_s": 0.014783352611875914,
+        "finger_m": 0.0012035581113987192,
+        "tcp_m": 0.0029576081239133943,
+        "excited_rad": 0.00454807875877955,
+        "excited_rad_s": 0.031325285604398144
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j5/0001.mcap",
+      "split": "train",
+      "samples": 2741,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.005408119070093491,
+        "velocity_rad_s": 0.02227205172717103,
+        "finger_m": 0.0012007514987848146,
+        "tcp_m": 0.004285106102991945,
+        "excited_rad": 0.008739361394726823,
+        "excited_rad_s": 0.07277553848479898
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j6/0001.mcap",
+      "split": "train",
+      "samples": 2728,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0047777067077854245,
+        "velocity_rad_s": 0.024905116852885077,
+        "finger_m": 0.0012004693210303581,
+        "tcp_m": 0.004236779597926646,
+        "excited_rad": 0.002357282550998765,
+        "excited_rad_s": 0.08260445879900366
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j7/0001.mcap",
+      "split": "train",
+      "samples": 2725,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.005065192799918121,
+        "velocity_rad_s": 0.019546480908831466,
+        "finger_m": 0.0011686695518460617,
+        "tcp_m": 0.004344610720814957,
+        "excited_rad": 0.004052814825279291,
+        "excited_rad_s": 0.0611925309804986
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j1/0001.mcap",
+      "split": "train",
+      "samples": 2500,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0035984971282444966,
+        "velocity_rad_s": 0.016296872446752188,
+        "finger_m": 0.0006396787267248365,
+        "tcp_m": 0.0016471223749318627,
+        "excited_rad": 0.003648299918913524,
+        "excited_rad_s": 0.03572299065510326
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j2/0001.mcap",
+      "split": "train",
+      "samples": 2503,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0038301727934774866,
+        "velocity_rad_s": 0.015381616846638912,
+        "finger_m": 0.0006394503212287969,
+        "tcp_m": 0.0015642110292444149,
+        "excited_rad": 0.00511540500411759,
+        "excited_rad_s": 0.03713985218463893
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j3/0001.mcap",
+      "split": "held_out",
+      "samples": 2505,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0038915804351718343,
+        "velocity_rad_s": 0.014427303409940632,
+        "finger_m": 0.0006395048112044901,
+        "tcp_m": 0.001969015109231279,
+        "excited_rad": 0.005625629816309756,
+        "excited_rad_s": 0.03308325665625364
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j4/0001.mcap",
+      "split": "train",
+      "samples": 2735,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0049063989854359,
+        "velocity_rad_s": 0.014005166041991287,
+        "finger_m": 0.0006404008120586656,
+        "tcp_m": 0.00412898490325526,
+        "excited_rad": 0.005106404025017843,
+        "excited_rad_s": 0.029166502999098957
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j5/0001.mcap",
+      "split": "train",
+      "samples": 2734,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.00592582012382053,
+        "velocity_rad_s": 0.021662497816571077,
+        "finger_m": 0.0006403309099887691,
+        "tcp_m": 0.005771136531204238,
+        "excited_rad": 0.008269105021117119,
+        "excited_rad_s": 0.07096474628925716
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j6/0001.mcap",
+      "split": "train",
+      "samples": 8082,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.005913702509536253,
+        "velocity_rad_s": 0.01858920223053149,
+        "finger_m": 0.0012056216357393217,
+        "tcp_m": 0.0033155020557656414,
+        "excited_rad": 0.0025607393079490554,
+        "excited_rad_s": 0.056891740700227345
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j7/0001.mcap",
+      "split": "train",
+      "samples": 2731,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.006116522761289519,
+        "velocity_rad_s": 0.019023691737506124,
+        "finger_m": 0.0006401496148869271,
+        "tcp_m": 0.00553355636240477,
+        "excited_rad": 0.002630738519682918,
+        "excited_rad_s": 0.05880069351190842
+      }
+    },
+    {
+      "path": "actuator-sysid-tones-right-j1/0001.mcap",
+      "split": "held_out",
+      "samples": 782,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0030733581932392215,
+        "velocity_rad_s": 0.027678819150109554,
+        "finger_m": 0.0006358274855095183,
+        "tcp_m": 0.00180715091695367,
+        "excited_rad": 0.0030272811064862076,
+        "excited_rad_s": 0.04428547591580562
+      }
+    },
+    {
+      "path": "actuator-sysid-tones-right-j4/0001.mcap",
+      "split": "held_out",
+      "samples": 2694,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.004280201546642913,
+        "velocity_rad_s": 0.026669536481417414,
+        "finger_m": 0.0006395939087673789,
+        "tcp_m": 0.0026085341948830676,
+        "excited_rad": 0.0024437934052056027,
+        "excited_rad_s": 0.05815584098908974
+      }
+    },
+    {
+      "path": "actuator-sysid-tones-right-j6/0001.mcap",
+      "split": "held_out",
+      "samples": 2704,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0038383912230305407,
+        "velocity_rad_s": 0.02297495597533643,
+        "finger_m": 0.0006396545398959134,
+        "tcp_m": 0.002389941110167691,
+        "excited_rad": 0.004197697304835211,
+        "excited_rad_s": 0.0725668484329301
+      }
+    },
+    {
+      "path": "human-bottle-unscrew/0001.mcap",
+      "split": "bottle",
+      "samples": 3589,
+      "event_count": 3,
+      "first_event": {
+        "signal": "finger_m",
+        "start_ns": 786990974086372,
+        "last_ns": 787022368087922,
+        "peak": 0.02615157636847492
+      },
+      "rmse": {
+        "joint_rad": 0.00858984841202823,
+        "velocity_rad_s": 0.05104329218434659,
+        "finger_m": 0.017802445683267012,
+        "tcp_m": 0.00752808544209496
+      }
+    },
+    {
+      "path": "human-bottle-unscrew/0002.mcap",
+      "split": "bottle",
+      "samples": 6298,
+      "event_count": 15,
+      "first_event": {
+        "signal": "tcp_m",
+        "start_ns": 787052326086904,
+        "last_ns": 787054344085489,
+        "peak": 0.048328732870461764
+      },
+      "rmse": {
+        "joint_rad": 0.010651961020949025,
+        "velocity_rad_s": 0.059210953759611905,
+        "finger_m": 0.01784007630782781,
+        "tcp_m": 0.009989740499873612
+      }
+    },
+    {
+      "path": "human-bottle-unscrew/0003.mcap",
+      "split": "bottle",
+      "samples": 4578,
+      "event_count": 8,
+      "first_event": {
+        "signal": "tcp_m",
+        "start_ns": 787153318084490,
+        "last_ns": 787153800085858,
+        "peak": 0.027170546451566076
+      },
+      "rmse": {
+        "joint_rad": 0.009590807541768708,
+        "velocity_rad_s": 0.06184052357005834,
+        "finger_m": 0.01807044269566604,
+        "tcp_m": 0.00899607281821543
+      }
+    },
+    {
+      "path": "human-bottle-unscrew/0004.mcap",
+      "split": "bottle",
+      "samples": 4089,
+      "event_count": 2,
+      "first_event": {
+        "signal": "finger_m",
+        "start_ns": 787219720180878,
+        "last_ns": 787254824102455,
+        "peak": 0.025604318671080102
+      },
+      "rmse": {
+        "joint_rad": 0.008880061103401256,
+        "velocity_rad_s": 0.05363528203637653,
+        "finger_m": 0.017469676810836707,
+        "tcp_m": 0.007845142561651619
+      }
+    },
+    {
+      "path": "live-teleop/0005.mcap",
+      "split": "teleop",
+      "samples": 1859,
+      "event_count": 7,
+      "first_event": {
+        "signal": "tcp_m",
+        "start_ns": 27469531261878,
+        "last_ns": 27470189261503,
+        "peak": 0.03269319743864781
+      },
+      "rmse": {
+        "joint_rad": 0.009636163234490841,
+        "velocity_rad_s": 0.0614954116935608,
+        "finger_m": 0.014077837675830802,
+        "tcp_m": 0.008586990155567924
+      }
+    },
+    {
+      "path": "live-teleop/0017.mcap",
+      "split": "teleop",
+      "samples": 388,
+      "event_count": 0,
+      "first_event": null,
+      "rmse": {
+        "joint_rad": 0.0071839893238224576,
+        "velocity_rad_s": 0.013828332482887349,
+        "finger_m": 0.0,
+        "tcp_m": 0.004056561874610726
+      }
+    },
+    {
+      "path": "live-teleop/0021.mcap",
+      "split": "teleop",
+      "samples": 880,
+      "event_count": 2,
+      "first_event": {
+        "signal": "finger_m",
+        "start_ns": 27986435270615,
+        "last_ns": 27986445268431,
+        "peak": 0.005016045867432066
+      },
+      "rmse": {
+        "joint_rad": 0.0067001328912454266,
+        "velocity_rad_s": 0.04506500090075283,
+        "finger_m": 0.010748024758101857,
+        "tcp_m": 0.005086174102558475
+      }
+    }
+  ],
+  "rmse": {
+    "bottle": {
+      "samples": 18554,
+      "episodes": 4,
+      "finger_m": 0.01780920297399059,
+      "joint_rad": 0.009636475078622227,
+      "tcp_m": 0.008852636259001675,
+      "velocity_rad_s": 0.0571980864484267
+    },
+    "held_out": {
+      "samples": 11410,
+      "episodes": 5,
+      "excited_rad": 0.004254666572559853,
+      "excited_rad_s": 0.05153206071458625,
+      "finger_m": 0.0008105534858396633,
+      "joint_rad": 0.004148252432902435,
+      "tcp_m": 0.0024747369434831735,
+      "velocity_rad_s": 0.021057706800510344
+    },
+    "teleop": {
+      "samples": 3127,
+      "episodes": 3,
+      "finger_m": 0.012260947304762088,
+      "joint_rad": 0.008616254225853407,
+      "tcp_m": 0.0072909659701558445,
+      "velocity_rad_s": 0.053324104712998505
+    },
+    "train": {
+      "samples": 105559,
+      "episodes": 27,
+      "excited_rad": 0.0041972393123534055,
+      "excited_rad_s": 0.052282540790284056,
+      "finger_m": 0.0007549838435247651,
+      "joint_rad": 0.004653557352803466,
+      "tcp_m": 0.003417137002953314,
+      "velocity_rad_s": 0.018589384447872448
+    }
+  }
+}
