@@ -8,7 +8,7 @@ import numpy as np
 STAGE_0, STAGE_1, STAGE_2 = range(3)
 IMPLICIT_PD, MIT = range(2)
 FIELDS = ("q qd filtered_qd qdd fk target target_qd kp kd effort tau "
-          "bottle_pose cap_pose bottle_vel cap_vel thread forces params diagnostics").split()
+          "bottle_pose cap_pose bottle_vel cap_vel thread forces params diagnostics contact_normals").split()
 PARAMETERS = ("breakaway", "running", "seal_angle", "damping", "thread_mu",
               "pad_mu", "table_mu", "cap_mass", "table_z", "gravity")
 

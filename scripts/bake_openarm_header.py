@@ -125,6 +125,7 @@ inline constexpr Joint arms[18] = {""")
         if isinstance(v, dict):
             lines.append(f'inline constexpr double {k} = {emit(v["value"])};')
     lines.append("// dec9_calib scene registration; use table plane for resting height.")
+    lines.append(f'inline constexpr double table_yaw = {emit(scene["registration_yaw_rad"])};')
     for k in ("table_center_m", "table_size_m", "bottle_live_base_m"):
         lines.append(f"inline constexpr double {k}[] = {emit(scene[k])};")
     return "\n".join(lines + ["} // namespace openarm::model", ""])

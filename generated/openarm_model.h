@@ -102,6 +102,7 @@ inline constexpr double seal_release_angle_rad = 0.25;
 inline constexpr double damping_Nm_s_per_rad = 0.002;
 inline constexpr double thread_friction = 0.2;
 // dec9_calib scene registration; use table plane for resting height.
+inline constexpr double table_yaw = 0.0873873705317159;
 inline constexpr double table_center_m[] = {0.3726151735201132, -0.05760848444410134, 0.2979482316023998};
 inline constexpr double table_size_m[] = {0.38283042189573063, 0.6202533900186193};
 inline constexpr double bottle_live_base_m[] = {0.33403126752039086, -0.039103245327819815, 0.3351179856429198};
