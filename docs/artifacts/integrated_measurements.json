@@ -1,0 +1,1053 @@
+{
+  "run": "verify.GLI4oUgZ",
+  "date": "2026-12-29",
+  "host": "popdesk",
+  "suites": {
+    "audit1": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 37
+    },
+    "audit2": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 18
+    },
+    "audit3": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 28
+    },
+    "audit4": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 56
+    },
+    "audit5": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 25
+    },
+    "integration": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 8
+    },
+    "unit1": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 29
+    },
+    "unit2": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 12
+    },
+    "unit3": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 10
+    },
+    "unit4": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 5
+    },
+    "unit5": {
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "tests": 8
+    }
+  },
+  "stock": [
+    "1 worlds, 240 frames, 495.052 ms, 0.495068 s wall, 484.80 env steps/s, wall 484.78",
+    "32 worlds, 240 frames, 832.065 ms, 0.832076 s wall, 9230.05 env steps/s, wall 9229.92"
+  ],
+  "fast_sim": [
+    {
+      "stage": "0",
+      "worlds": "64",
+      "ticks": "10",
+      "median_ms": "1.110016",
+      "world_ticks_s": "576568",
+      "loaded_worlds": "64",
+      "checksum": "840.783339"
+    },
+    {
+      "stage": "0",
+      "worlds": "1024",
+      "ticks": "10",
+      "median_ms": "1.068032",
+      "world_ticks_s": "9587727",
+      "loaded_worlds": "1024",
+      "checksum": "13451.6579"
+    },
+    {
+      "stage": "0",
+      "worlds": "4096",
+      "ticks": "10",
+      "median_ms": "2.057760",
+      "world_ticks_s": "19905140",
+      "loaded_worlds": "4096",
+      "checksum": "53806.689"
+    },
+    {
+      "stage": "0",
+      "worlds": "16384",
+      "ticks": "10",
+      "median_ms": "3.911680",
+      "world_ticks_s": "41884817",
+      "loaded_worlds": "16384",
+      "checksum": "215226.419"
+    },
+    {
+      "stage": "0",
+      "worlds": "65536",
+      "ticks": "10",
+      "median_ms": "17.270081",
+      "world_ticks_s": "37947709",
+      "loaded_worlds": "65536",
+      "checksum": "860905.626"
+    },
+    {
+      "stage": "1",
+      "worlds": "64",
+      "ticks": "10",
+      "median_ms": "2.635552",
+      "world_ticks_s": "242833",
+      "loaded_worlds": "64",
+      "checksum": "855.008875"
+    },
+    {
+      "stage": "1",
+      "worlds": "1024",
+      "ticks": "10",
+      "median_ms": "2.558976",
+      "world_ticks_s": "4001601",
+      "loaded_worlds": "1024",
+      "checksum": "13680.1084"
+    },
+    {
+      "stage": "1",
+      "worlds": "4096",
+      "ticks": "10",
+      "median_ms": "4.476544",
+      "world_ticks_s": "9149916",
+      "loaded_worlds": "4096",
+      "checksum": "54720.8618"
+    },
+    {
+      "stage": "1",
+      "worlds": "16384",
+      "ticks": "10",
+      "median_ms": "10.668160",
+      "world_ticks_s": "15357849",
+      "loaded_worlds": "16384",
+      "checksum": "218881.847"
+    },
+    {
+      "stage": "1",
+      "worlds": "65536",
+      "ticks": "10",
+      "median_ms": "46.722881",
+      "world_ticks_s": "14026532",
+      "loaded_worlds": "65536",
+      "checksum": "875527.3"
+    },
+    {
+      "stage": "2",
+      "worlds": "64",
+      "ticks": "10",
+      "median_ms": "6.302720",
+      "world_ticks_s": "101543",
+      "loaded_worlds": "64",
+      "checksum": "858.574859"
+    },
+    {
+      "stage": "2",
+      "worlds": "1024",
+      "ticks": "10",
+      "median_ms": "6.205440",
+      "world_ticks_s": "1650165",
+      "loaded_worlds": "1024",
+      "checksum": "13743.0089"
+    },
+    {
+      "stage": "2",
+      "worlds": "4096",
+      "ticks": "10",
+      "median_ms": "9.798880",
+      "world_ticks_s": "4180070",
+      "loaded_worlds": "4096",
+      "checksum": "54994.9298"
+    },
+    {
+      "stage": "2",
+      "worlds": "16384",
+      "ticks": "10",
+      "median_ms": "29.963425",
+      "world_ticks_s": "5468000",
+      "loaded_worlds": "16384",
+      "checksum": "219905.545"
+    },
+    {
+      "stage": "2",
+      "worlds": "65536",
+      "ticks": "10",
+      "median_ms": "130.155685",
+      "world_ticks_s": "5035201",
+      "loaded_worlds": "65536",
+      "checksum": "879625.63"
+    }
+  ],
+  "integrated_replay": {
+    "samples": 3589,
+    "duration_s": 35.873995099000005,
+    "events": 5,
+    "rmse": {
+      "joint_rad": 0.009705651842103685,
+      "velocity_rad_s": 0.06073743952829607,
+      "finger_m": 0.017950962437598344,
+      "tcp_m": 0.007817056110862197
+    }
+  },
+  "fitted_rmse": {
+    "bottle": {
+      "samples": 18554,
+      "episodes": 4,
+      "finger_m": 0.01780920297399059,
+      "joint_rad": 0.009636475078622227,
+      "tcp_m": 0.008852636259001675,
+      "velocity_rad_s": 0.0571980864484267
+    },
+    "held_out": {
+      "samples": 11410,
+      "episodes": 5,
+      "excited_rad": 0.004254666572559853,
+      "excited_rad_s": 0.05153206071458625,
+      "finger_m": 0.0008105534858396633,
+      "joint_rad": 0.004148252432902435,
+      "tcp_m": 0.0024747369434831735,
+      "velocity_rad_s": 0.021057706800510344
+    },
+    "teleop": {
+      "samples": 3127,
+      "episodes": 3,
+      "finger_m": 0.012260947304762088,
+      "joint_rad": 0.008616254225853407,
+      "tcp_m": 0.0072909659701558445,
+      "velocity_rad_s": 0.053324104712998505
+    }
+  },
+  "equivalence": {
+    "learner_max_abs": 4.76837158203125e-07,
+    "env_max_abs": 1.239776611328125e-05
+  },
+  "solver": {
+    "arm": "fixed",
+    "backend": "openarm",
+    "stage": 2,
+    "mode": "train",
+    "seed": 17,
+    "width": 128,
+    "precision": "bf16",
+    "graph": 1,
+    "worlds": 4096,
+    "iterations": 31,
+    "adam_step": 248,
+    "norm_count": 1015808,
+    "steps_per_s": 4457590.29379,
+    "buckets": {
+      "from_home": {
+        "episodes": 20,
+        "successes": 0,
+        "failures": 20,
+        "timeouts": 0,
+        "force_stops": 20,
+        "penetrations": 20
+      },
+      "pre_grasped_seated": {
+        "episodes": 0,
+        "successes": 0,
+        "failures": 0,
+        "timeouts": 0,
+        "force_stops": 0,
+        "penetrations": 0
+      },
+      "partially_unscrewed": {
+        "episodes": 0,
+        "successes": 0,
+        "failures": 0,
+        "timeouts": 0,
+        "force_stops": 0,
+        "penetrations": 0
+      },
+      "initially_detached": {
+        "episodes": 0,
+        "successes": 0,
+        "failures": 0,
+        "timeouts": 0,
+        "force_stops": 0,
+        "penetrations": 0
+      }
+    },
+    "checkpoint_sha256": "d791f6a557e8d06538c3e9204de13c6b1ec02e833a744aba5e9d83a631119131"
+  },
+  "eval": {
+    "backend": "openarm",
+    "stage": 2,
+    "mode": "eval",
+    "seed": 17,
+    "width": 128,
+    "precision": "bf16",
+    "graph": 1,
+    "worlds": 4096,
+    "iterations": 512,
+    "adam_step": 248,
+    "norm_count": 1015808,
+    "steps_per_s": 5958028.31037,
+    "buckets": {
+      "from_home": {
+        "episodes": 4096,
+        "successes": 0,
+        "failures": 4096,
+        "timeouts": 0,
+        "force_stops": 4096,
+        "penetrations": 4096
+      },
+      "pre_grasped_seated": {
+        "episodes": 0,
+        "successes": 0,
+        "failures": 0,
+        "timeouts": 0,
+        "force_stops": 0,
+        "penetrations": 0
+      },
+      "partially_unscrewed": {
+        "episodes": 0,
+        "successes": 0,
+        "failures": 0,
+        "timeouts": 0,
+        "force_stops": 0,
+        "penetrations": 0
+      },
+      "initially_detached": {
+        "episodes": 0,
+        "successes": 0,
+        "failures": 0,
+        "timeouts": 0,
+        "force_stops": 0,
+        "penetrations": 0
+      }
+    },
+    "checkpoint_sha256": "d791f6a557e8d06538c3e9204de13c6b1ec02e833a744aba5e9d83a631119131"
+  },
+  "visual": {
+    "iterations": 240,
+    "samples": 4,
+    "profile_sha256": "b6bfab455e1f0e4d694162c3c6ee6cd10e947541ca5291eacc3d8e3e7db2b510",
+    "320x240": {
+      "fitted": {
+        "face_pixels": 384,
+        "rgb": {
+          "quartets_s": 508.6474715893527,
+          "median_ms": 1.9364599138498306,
+          "p95_ms": 1.9621917745098472
+        },
+        "rgb_depth_seg": {
+          "quartets_s": 194.75306913902682,
+          "median_ms": 5.081995390355587,
+          "p95_ms": 5.203360761515796
+        }
+      },
+      "geometric": {
+        "face_pixels": 384,
+        "rgb": {
+          "quartets_s": 169.94729428680785,
+          "median_ms": 5.893911467865109,
+          "p95_ms": 6.14307231735438
+        },
+        "rgb_depth_seg": {
+          "quartets_s": 93.57103458530253,
+          "median_ms": 10.218546260148287,
+          "p95_ms": 11.387208639644085
+        }
+      }
+    },
+    "renderer": "NVIDIA RTX A6000/PCIe/SSE2",
+    "version": "3.3.0 NVIDIA 545.23.08",
+    "backend": "EGL",
+    "640x480": {
+      "fitted": {
+        "face_pixels": 768,
+        "rgb": {
+          "quartets_s": 272.6114933549641,
+          "median_ms": 3.4129784908145666,
+          "p95_ms": 4.792155255563557
+        },
+        "rgb_depth_seg": {
+          "quartets_s": 57.73500188465049,
+          "median_ms": 17.325104447081685,
+          "p95_ms": 18.466311157681048
+        }
+      },
+      "geometric": {
+        "face_pixels": 768,
+        "rgb": {
+          "quartets_s": 71.93818175833414,
+          "median_ms": 13.559377053752542,
+          "p95_ms": 15.305667719803749
+        },
+        "rgb_depth_seg": {
+          "quartets_s": 37.80941731878285,
+          "median_ms": 25.38638561964035,
+          "p95_ms": 35.621109744533896
+        }
+      }
+    }
+  },
+  "fixture": [
+    {
+      "backend": "fixture",
+      "stage": 0,
+      "mode": "train",
+      "seed": 17,
+      "width": 64,
+      "precision": "tf32",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 31,
+      "adam_step": 248,
+      "norm_count": 1015808,
+      "steps_per_s": 11015238.1511,
+      "buckets": {
+        "from_home": {
+          "episodes": 1024,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 1024,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "pre_grasped_seated": {
+          "episodes": 1024,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 1024,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 2040,
+          "successes": 1111,
+          "failures": 0,
+          "timeouts": 929,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 5195,
+          "successes": 5184,
+          "failures": 0,
+          "timeouts": 11,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      }
+    },
+    {
+      "backend": "fixture",
+      "stage": 0,
+      "mode": "train",
+      "seed": 17,
+      "width": 64,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 31,
+      "adam_step": 248,
+      "norm_count": 1015808,
+      "steps_per_s": 15375990.7512,
+      "buckets": {
+        "from_home": {
+          "episodes": 1024,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 1024,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "pre_grasped_seated": {
+          "episodes": 1024,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 1024,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 2040,
+          "successes": 1112,
+          "failures": 0,
+          "timeouts": 928,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 5194,
+          "successes": 5184,
+          "failures": 0,
+          "timeouts": 10,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      }
+    },
+    {
+      "backend": "torch_fixture",
+      "precision": "tf32",
+      "worlds": 4096,
+      "iterations": 31,
+      "steps_per_s": 306473.0990826202
+    }
+  ],
+  "fixture16384": [
+    {
+      "backend": "fixture",
+      "stage": 0,
+      "mode": "train",
+      "seed": 17,
+      "width": 64,
+      "precision": "tf32",
+      "graph": 1,
+      "worlds": 16384,
+      "iterations": 31,
+      "adam_step": 248,
+      "norm_count": 4063232,
+      "steps_per_s": 16047272.9834,
+      "buckets": {
+        "from_home": {
+          "episodes": 4096,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 4096,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "pre_grasped_seated": {
+          "episodes": 4096,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 4096,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 8192,
+          "successes": 4771,
+          "failures": 1,
+          "timeouts": 3420,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 20851,
+          "successes": 20790,
+          "failures": 0,
+          "timeouts": 61,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      }
+    },
+    {
+      "backend": "fixture",
+      "stage": 0,
+      "mode": "train",
+      "seed": 17,
+      "width": 64,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 16384,
+      "iterations": 31,
+      "adam_step": 248,
+      "norm_count": 4063232,
+      "steps_per_s": 25661243.8837,
+      "buckets": {
+        "from_home": {
+          "episodes": 4096,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 4096,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "pre_grasped_seated": {
+          "episodes": 4096,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 4096,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 8192,
+          "successes": 4787,
+          "failures": 0,
+          "timeouts": 3405,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 20853,
+          "successes": 20793,
+          "failures": 0,
+          "timeouts": 60,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      }
+    },
+    {
+      "backend": "torch_fixture",
+      "precision": "tf32",
+      "worlds": 16384,
+      "iterations": 31,
+      "steps_per_s": 1157302.3729253458
+    }
+  ],
+  "ablation": [
+    {
+      "arm": "curriculum",
+      "backend": "openarm",
+      "stage": 0,
+      "mode": "train",
+      "seed": 17,
+      "width": 64,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 172,
+      "adam_step": 1376,
+      "norm_count": 5636096,
+      "steps_per_s": 9309352.65465,
+      "buckets": {
+        "from_home": {
+          "episodes": 11624,
+          "successes": 0,
+          "failures": 11624,
+          "timeouts": 0,
+          "force_stops": 8275,
+          "penetrations": 11608
+        },
+        "pre_grasped_seated": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      }
+    },
+    {
+      "arm": "curriculum",
+      "backend": "openarm",
+      "stage": 1,
+      "mode": "train",
+      "seed": 17,
+      "width": 96,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 172,
+      "adam_step": 2752,
+      "norm_count": 11272192,
+      "steps_per_s": 6979538.42577,
+      "buckets": {
+        "from_home": {
+          "episodes": 5728,
+          "successes": 0,
+          "failures": 5728,
+          "timeouts": 0,
+          "force_stops": 5471,
+          "penetrations": 2691
+        },
+        "pre_grasped_seated": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      }
+    },
+    {
+      "arm": "curriculum",
+      "backend": "openarm",
+      "stage": 2,
+      "mode": "train",
+      "seed": 17,
+      "width": 128,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 172,
+      "adam_step": 4128,
+      "norm_count": 16908288,
+      "steps_per_s": 4528695.43928,
+      "buckets": {
+        "from_home": {
+          "episodes": 5322,
+          "successes": 0,
+          "failures": 5314,
+          "timeouts": 8,
+          "force_stops": 4985,
+          "penetrations": 5123
+        },
+        "pre_grasped_seated": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      },
+      "checkpoint_sha256": "209e7591bd0bd813e07d376cc5414c9593f6f0753628532fe1353017454b4b37"
+    },
+    {
+      "arm": "curriculum",
+      "backend": "openarm",
+      "stage": 2,
+      "mode": "eval",
+      "seed": 17,
+      "width": 128,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 512,
+      "adam_step": 4128,
+      "norm_count": 16908288,
+      "steps_per_s": 5982645.63986,
+      "buckets": {
+        "from_home": {
+          "episodes": 4096,
+          "successes": 0,
+          "failures": 4096,
+          "timeouts": 0,
+          "force_stops": 4096,
+          "penetrations": 4096
+        },
+        "pre_grasped_seated": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      },
+      "checkpoint_sha256": "209e7591bd0bd813e07d376cc5414c9593f6f0753628532fe1353017454b4b37"
+    },
+    {
+      "arm": "fast_only",
+      "backend": "openarm",
+      "stage": 0,
+      "mode": "train",
+      "seed": 17,
+      "width": 64,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 516,
+      "adam_step": 4128,
+      "norm_count": 16908288,
+      "steps_per_s": 9565523.15274,
+      "buckets": {
+        "from_home": {
+          "episodes": 16169,
+          "successes": 0,
+          "failures": 16147,
+          "timeouts": 22,
+          "force_stops": 11118,
+          "penetrations": 15716
+        },
+        "pre_grasped_seated": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      },
+      "checkpoint_sha256": "905ee8a00bb6655fbda35a217274d71d84e3e900d74fc7a3a7206b786c3e25eb"
+    },
+    {
+      "arm": "fast_only",
+      "backend": "openarm",
+      "stage": 2,
+      "mode": "eval",
+      "seed": 17,
+      "width": 64,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 512,
+      "adam_step": 4128,
+      "norm_count": 16908288,
+      "steps_per_s": 6166586.76625,
+      "buckets": {
+        "from_home": {
+          "episodes": 4096,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 4096,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "pre_grasped_seated": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      },
+      "checkpoint_sha256": "905ee8a00bb6655fbda35a217274d71d84e3e900d74fc7a3a7206b786c3e25eb"
+    },
+    {
+      "arm": "final_only",
+      "backend": "openarm",
+      "stage": 2,
+      "mode": "train",
+      "seed": 17,
+      "width": 128,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 516,
+      "adam_step": 4128,
+      "norm_count": 16908288,
+      "steps_per_s": 4669178.42893,
+      "buckets": {
+        "from_home": {
+          "episodes": 4234,
+          "successes": 0,
+          "failures": 187,
+          "timeouts": 4047,
+          "force_stops": 180,
+          "penetrations": 186
+        },
+        "pre_grasped_seated": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      },
+      "checkpoint_sha256": "d65389a8e5fba5a4dd6e0c747fc96745d4b0e58be430aaeae3f392cedf160d8c"
+    },
+    {
+      "arm": "final_only",
+      "backend": "openarm",
+      "stage": 2,
+      "mode": "eval",
+      "seed": 17,
+      "width": 128,
+      "precision": "bf16",
+      "graph": 1,
+      "worlds": 4096,
+      "iterations": 512,
+      "adam_step": 4128,
+      "norm_count": 16908288,
+      "steps_per_s": 6152213.63211,
+      "buckets": {
+        "from_home": {
+          "episodes": 4096,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 4096,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "pre_grasped_seated": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "partially_unscrewed": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        },
+        "initially_detached": {
+          "episodes": 0,
+          "successes": 0,
+          "failures": 0,
+          "timeouts": 0,
+          "force_stops": 0,
+          "penetrations": 0
+        }
+      },
+      "checkpoint_sha256": "d65389a8e5fba5a4dd6e0c747fc96745d4b0e58be430aaeae3f392cedf160d8c"
+    }
+  ],
+  "still": "960x720 128 samples, synchronized wall seconds 2.420631944667548 65b4a33eb92cbbf604882f50def20628c70366d984a62066905a077d0939f45c",
+  "sanitizer_logs": {
+    "initcheck-eval": "ERROR SUMMARY: 0 errors",
+    "initcheck-parity": "ERROR SUMMARY: 0 errors",
+    "initcheck-replay": "ERROR SUMMARY: 0 errors",
+    "initcheck-task4": "ERROR SUMMARY: 0 errors",
+    "initcheck-train": "ERROR SUMMARY: 0 errors",
+    "memcheck-eval": "ERROR SUMMARY: 0 errors",
+    "memcheck-parity": "ERROR SUMMARY: 0 errors",
+    "memcheck-replay": "ERROR SUMMARY: 0 errors",
+    "memcheck-task4": "ERROR SUMMARY: 0 errors",
+    "memcheck-train": "ERROR SUMMARY: 0 errors",
+    "racecheck-eval": "RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)",
+    "racecheck-parity": "RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)",
+    "racecheck-replay": "RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)",
+    "racecheck-task4": "RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)",
+    "racecheck-train": "RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)",
+    "synccheck-eval": "ERROR SUMMARY: 0 errors",
+    "synccheck-parity": "ERROR SUMMARY: 0 errors",
+    "synccheck-replay": "ERROR SUMMARY: 0 errors",
+    "synccheck-task4": "ERROR SUMMARY: 0 errors",
+    "synccheck-train": "ERROR SUMMARY: 0 errors"
+  }
+}

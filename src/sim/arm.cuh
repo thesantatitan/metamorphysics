@@ -104,8 +104,17 @@ struct Arm {
                 if (mode == MIT) {
                     kp = fminf(kp, 500.f);
                     kd = fminf(kd, 5.f);
-                    tau = kp * e + kd * (b.target_qd[k] - filter.x[i]) + b.effort[k] +
-                          float(j.gravity) * dot(axis[i], grav);
+                    if (b.wire_jaw_m_per_rad != 0) {
+                        // Recorded feedforward includes gravity. Match Task 3's wire-to-joint
+                        // torque assumption and evaluate both jaw feedback terms in motor radians.
+                        float scale = i == 7 ? b.wire_jaw_m_per_rad : 1.f;
+                        float motor = kp * (b.target[k] - q.x[i] / scale) +
+                                      kd * (b.target_qd[k] - filter.x[i] / scale) + b.effort[k];
+                        tau = motor / (i == 7 ? scale : float(j.gravity));
+                    } else {
+                        tau = kp * e + kd * (b.target_qd[k] - filter.x[i]) + b.effort[k] +
+                              float(j.gravity) * dot(axis[i], grav);
+                    }
                 } else {
                     tau = kp * (e - h * v.x[i]) + kd * (b.target_qd[k] - v.x[i]) + b.effort[k];
                     armature = h * (kd + h * kp);

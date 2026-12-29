@@ -8,6 +8,7 @@ seal torque. See docs/task1_stock_env_report.md for assumptions and limitations.
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import itertools
 import json
 from pathlib import Path
@@ -24,7 +25,7 @@ LEAD = 0.004 / (2 * np.pi)
 SLOP_M = 0.0001
 PROVENANCE = {
     "link_inertias_joint_limits_mimics": "openarm_v1_urdf",
-    "gravity_scales": "anvil2_json",
+    "gravity_scales": "anvil2_sysid",
     "worktop_and_bottle_xy": "dec9_calib",
     "bottle_envelope_mass_and_thread_dimensions": "din_168_1",
     "thread_dynamics": "unverified_placeholder",
@@ -219,7 +220,14 @@ class StockEnv:
         root = Path(assets) / "sim-workflows-testing"
         art = root / ".artifacts/photoreal-sim-env"
         scene = json.loads((art / "scene.json").read_text())
-        gravity = json.loads((Path(assets) / "anvil-newstack/calibrations/gravity/anvil2.json").read_text())
+        calib = Path(assets) / "anvil-newstack/calibrations"
+        urdf = root / "assets/robot/openarm_v1.urdf"
+        offsets = json.loads((calib / "joint_offsets.json").read_text())
+        if not np.array_equal(offsets.get("offsets_rad"), np.zeros(16)):
+            raise ValueError("expected 16 zero software joint offsets after flash calibration")
+        if offsets.get("urdf_sha256") != hashlib.sha256(urdf.read_bytes()).hexdigest():
+            raise ValueError("joint offset calibration does not match the OpenArm URDF")
+        gravity = json.loads((calib / "gravity/anvil2.json").read_text())
         self.gravity_scales = np.r_[gravity["left"], 0.0, gravity["right"], 0.0]
         cfg = self.bottle_config = json.loads((root / "config/bottle.json").read_text())
         if (
@@ -236,7 +244,7 @@ class StockEnv:
             raise ValueError("unexpected GL45 asset")
         self.resistance = {k: v["value"] for k, v in cfg["thread_dynamics"].items() if isinstance(v, dict)}
         self.thread_friction = cfg["thread_model"]["contact"]["friction"]["value"]
-        model = robots.load_urdf(str(root / "assets/robot/openarm_v1.urdf"))
+        model = robots.load_urdf(str(urdf))
         policy = robots.load_urdf(str(art / "robot/policy_collision.urdf"))
         if set(model.link_index) != set(policy.link_index):
             raise ValueError("collision link mismatch")
@@ -399,6 +407,7 @@ class StockEnv:
         action = np.asarray(action)
         if action.shape not in ((16,), (self.num_envs, 16)) or not np.isfinite(action).all():
             raise ValueError("expected finite (16,) or (num_envs, 16) position targets")
+        self.kp, self.kd = wire_gains(self.kp, self.kd)
         c = self._control
         c[:, self.actuators, 0] = np.clip(self.home + action, self.lower, self.upper)
         c[:, self.actuators, 1] = self.kp

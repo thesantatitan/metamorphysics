@@ -15,7 +15,8 @@ PARAMETERS = ("breakaway", "running", "seal_angle", "damping", "thread_mu",
 
 def _library(path):
     default = Path(__file__).resolve().parents[2] / "build/src/sim/libopenarm_fast_sim.so"
-    lib = ct.CDLL(str(path or os.environ.get("OPENARM_SIM_LIB", default)))
+    library = Path(path or os.getenv("OPENARM_SIM_LIB") or default).expanduser().resolve()
+    lib = ct.CDLL(str(library))
     ptr, integer, key = ct.c_void_p, ct.c_int, ct.c_char_p
     for name, result, args in [
         ("create", ptr, [integer, ct.c_float]), ("destroy", None, [ptr]),
@@ -114,6 +115,16 @@ class FastSim:
         if steps < 1 or self.mode not in (IMPLICIT_PD, MIT):
             raise ValueError("Invalid step count or mode")
         _check(self._lib.openarm_step(self.handle, self.stage, self.mode, steps))
+
+    def replay_interval(self, elapsed_s, jaw_m_per_rad):
+        """Hold raw wire commands through one recorded interval, including gravity."""
+        if self.stage != STAGE_2 or self.mode != MIT or not 0 < elapsed_s <= 1:
+            raise ValueError("wire replay requires Stage 2 MIT and a valid interval")
+        steps = int(np.ceil(elapsed_s / self.dt))
+        replay = self._lib.openarm_replay_step
+        replay.argtypes = [ct.c_void_p, ct.c_float, ct.c_int, ct.c_float]
+        replay.restype = ct.c_int
+        _check(replay(self.handle, elapsed_s / steps, steps, jaw_m_per_rad))
 
     def close(self):
         if getattr(self, "_handle", None):

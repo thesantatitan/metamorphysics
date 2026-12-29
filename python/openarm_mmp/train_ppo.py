@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -376,7 +377,8 @@ def main():
         "mode",
         choices=["train", "eval", "ablate", "parity", "equivalence", "benchmark"],
     )
-    parser.add_argument("--build", type=Path, default=Path("build/src/rl"))
+    default_build = Path(__file__).resolve().parents[2] / "build/src/rl"
+    parser.add_argument("--build", type=Path, default=os.getenv("OPENARM_RL_BUILD") or default_build)
     parser.add_argument("--arm", choices=ARMS, default="curriculum")
     parser.add_argument(
         "--stage",

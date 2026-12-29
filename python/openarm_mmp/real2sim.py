@@ -212,9 +212,12 @@ def aggregate(rows):
         }
         for key in sorted(set().union(*(r["rmse"] for r in subset))):
             pairs = [(r["samples"], r["rmse"][key]) for r in subset if key in r["rmse"]]
-            summary[key] = float(
-                np.sqrt(sum(n * x * x for n, x in pairs) / sum(n for n, x in pairs))
-            )
+            # Preserve the manifest's episode-order FP64 accumulation on Python
+            # 3.12+, where builtin sum() switched to compensated summation.
+            squared = 0.0
+            for n, x in pairs:
+                squared += n * x * x
+            summary[key] = float(np.sqrt(squared / sum(n for n, _ in pairs)))
         result[split] = summary
     return result
 

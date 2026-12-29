@@ -45,14 +45,14 @@ class Physics:
         if backend == "stock":
             from ..stock_env import StockEnv
 
-            self.engine = StockEnv(assets=bundle.urdf_path.parents[3])
+            self.engine = StockEnv(device=0, assets=bundle.urdf_path.parents[3])
             self.engine.robot.set("q", HOME18[None])
             self.engine.coupling.sync()
             self.table = self.engine.table_z
         elif backend == "fast":
-            from ..fast_sim import PARAMETERS, FastSim
+            from ..fast_sim import PARAMETERS, STAGE_2, FastSim
 
-            self.engine = FastSim(1)
+            self.engine = FastSim(1, stage=STAGE_2)
             self.engine.set_state(q=HOME18, target=HOME)
             self.table = self.engine.get_state(["params"])["params"][0, PARAMETERS.index("table_z")]
         elif backend != "pose":
