@@ -1,0 +1,23 @@
+if(NOT TARGET mmp_ppo)
+  add_subdirectory("${B4_DIR}/extras/mmp_ppo" "${CMAKE_CURRENT_BINARY_DIR}/mmp_ppo")
+endif()
+
+add_library(openarm_task SHARED openarm_task_mdp.cu openarm_surrogate.cu)
+target_link_libraries(openarm_task PUBLIC CUDA::cudart)
+target_compile_options(openarm_task PRIVATE -lineinfo)
+foreach(program openarm_ppo_graph ppo_parity_probe task4_checks)
+  add_executable(${program} ${program}.cu)
+  target_link_libraries(${program} PRIVATE openarm_task mmp_ppo)
+  target_compile_options(${program} PRIVATE -lineinfo)
+endforeach()
+
+# A separately built Task 2 checkout can be used before the trees are merged.
+if(TARGET openarm_fast_sim OR OPENARM_SIM_LIBRARY)
+  target_compile_definitions(openarm_ppo_graph PRIVATE OPENARM_WITH_SIM)
+  if(TARGET openarm_fast_sim)
+    target_link_libraries(openarm_ppo_graph PRIVATE openarm_fast_sim)
+  else()
+    target_include_directories(openarm_ppo_graph PRIVATE "${OPENARM_SIM_INCLUDE}")
+    target_link_libraries(openarm_ppo_graph PRIVATE "${OPENARM_SIM_LIBRARY}")
+  endif()
+endif()
