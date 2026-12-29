@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenArm · Workcell viewer</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="data:,">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="identity">
+        <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+          <path d="M4 32V12l9-5 7 5 7-5 9 5v20M12 28V16l8 5 8-5v12"/>
+          <circle cx="20" cy="30" r="3"/>
+        </svg>
+        <div><h1>OpenArm <span>v1</span></h1><p>GL45 · Bimanual workcell</p></div>
+      </div>
+      <label>Simulation
+        <select id="backend">
+          <option value="pose">Pose inspection · FK</option>
+          <option value="stock">Stock Bullet 4</option>
+          <option value="fast">Fast CUDA</option>
+        </select>
+      </label>
+      <div class="actions">
+        <button id="png">Save PNG</button>
+        <button id="record"><i></i><span>Record MP4</span></button>
+      </div>
+    </header>
+
+    <section id="feeds" aria-label="Camera views"></section>
+    <section id="controls">
+      <div class="actions">
+        <button id="play" class="primary">Play</button>
+        <button id="step">Step</button>
+        <button id="home">Hold home</button>
+      </div>
+      <label>Both J1 <output id="degrees">0°</output>
+        <input id="arm" type="range" min="-15" max="15" value="0" step=".5">
+      </label>
+      <label>Finger travel <output id="mm">50 mm</output>
+        <input id="jaw" type="range" min="0" max="50" value="50">
+      </label>
+      <div class="time"><strong id="tick">0.00 s</strong><p id="rate">Connecting</p></div>
+    </section>
+    <form id="placement">
+      <strong>Bottle offset</strong>
+      <label>X <input type="number" id="x" min="-100" max="100" required value="0"> mm</label>
+      <label>Y <input type="number" id="y" min="-120" max="120" required value="0"> mm</label>
+      <button>Place bottle</button>
+    </form>
+    <div role="alert" id="error"></div>
+    <footer><span id="gpu"></span><span>Select a view to inspect it · Esc to return</span></footer>
+  </main>
+  <dialog>
+    <div><h2 id="name"></h2><button id="save">Save PNG</button><button id="close">Close</button></div>
+    <canvas id="detail"></canvas>
+  </dialog>
+</body>
+</html>

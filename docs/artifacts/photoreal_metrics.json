@@ -1,0 +1,143 @@
+{
+  "renderer": "NVIDIA RTX A6000/PCIe/SSE2",
+  "visual_revision": "6383f09707fd0f085dd65348efbb90c209979380",
+  "nominal_base_m": [
+    0.33403126752039086,
+    -0.039103245327819815,
+    0.3351179856429198
+  ],
+  "home": {
+    "waist_cam": {
+      "bottle_px": 980,
+      "cap_px": 303
+    },
+    "chest_cam": {
+      "bottle_px": 601,
+      "cap_px": 505
+    },
+    "left_wrist_cam": {
+      "bottle_px": 94,
+      "cap_px": 571
+    },
+    "right_wrist_cam": {
+      "bottle_px": 557,
+      "cap_px": 34
+    }
+  },
+  "registration": "wrist",
+  "fixed_camera_registered_base_m": [
+    0.38861379988742983,
+    -0.12754942487485385,
+    0.3351179856429198
+  ],
+  "fixed_only_centroid_error_px": {
+    "waist_cam": 3.1076940162593605,
+    "right_wrist_cam": 40.56742467298631,
+    "chest_cam": 3.091967318896244,
+    "left_wrist_cam": 18.05488121615828
+  },
+  "wrist_registered_base_m": [
+    0.4362865799304118,
+    -0.1482164481393496,
+    0.3293767577725779
+  ],
+  "recording": "human-bottle-unscrew/0001.mcap",
+  "state_minus_image_ms": {
+    "waist_cam": 33.428902,
+    "right_wrist_cam": 32.418901999999996,
+    "chest_cam": 30.594901999999998,
+    "left_wrist_cam": 25.841901999999997
+  },
+  "scores": {
+    "Geometric": {
+      "waist_cam": {
+        "rgb_mae": 60.931037326388896,
+        "gray_mae": 61.51652526855469,
+        "ssim": 0.4292293190956116,
+        "hist_tv": 0.670703113079071,
+        "foreground_mae": 52.9647849272911,
+        "foreground_ssim": 0.35547006130218506,
+        "background_mae": 62.73636155521128,
+        "background_ssim": 0.44594481587409973
+      },
+      "chest_cam": {
+        "rgb_mae": 51.597109375,
+        "gray_mae": 51.954219818115234,
+        "ssim": 0.3658299446105957,
+        "hist_tv": 0.5389626622200012,
+        "foreground_mae": 57.840818912340374,
+        "foreground_ssim": 0.2819887399673462,
+        "background_mae": 49.399511788660824,
+        "background_ssim": 0.3953395485877991
+      },
+      "left_wrist_cam": {
+        "rgb_mae": 52.96710069444445,
+        "gray_mae": 53.136863708496094,
+        "ssim": 0.5101356506347656,
+        "hist_tv": 0.6901475787162781,
+        "foreground_mae": 75.5494493144527,
+        "foreground_ssim": 0.24227716028690338,
+        "background_mae": 47.56293367758593,
+        "background_ssim": 0.5742366909980774
+      },
+      "right_wrist_cam": {
+        "rgb_mae": 66.56678819444446,
+        "gray_mae": 66.1081771850586,
+        "ssim": 0.41872429847717285,
+        "hist_tv": 0.6780077815055847,
+        "foreground_mae": 91.76627239399598,
+        "foreground_ssim": 0.19980372488498688,
+        "background_mae": 58.12256913056579,
+        "background_ssim": 0.49208346009254456
+      }
+    },
+    "Fitted": {
+      "waist_cam": {
+        "rgb_mae": 24.844973958333334,
+        "gray_mae": 24.796667098999023,
+        "ssim": 0.6137814521789551,
+        "hist_tv": 0.14124566316604614,
+        "foreground_mae": 31.211266943876712,
+        "foreground_ssim": 0.45858490467071533,
+        "background_mae": 23.402234964037202,
+        "background_ssim": 0.6489523649215698
+      },
+      "chest_cam": {
+        "rgb_mae": 26.46703125,
+        "gray_mae": 26.695650100708008,
+        "ssim": 0.5386860370635986,
+        "hist_tv": 0.1478385329246521,
+        "foreground_mae": 35.24258944349972,
+        "foreground_ssim": 0.3915165066719055,
+        "background_mae": 23.378299240690538,
+        "background_ssim": 0.5904852747917175
+      },
+      "left_wrist_cam": {
+        "rgb_mae": 21.716888020833334,
+        "gray_mae": 21.619178771972656,
+        "ssim": 0.6705606579780579,
+        "hist_tv": 0.186532124876976,
+        "foreground_mae": 45.02047651157564,
+        "foreground_ssim": 0.37232109904289246,
+        "background_mae": 16.140121564197727,
+        "background_ssim": 0.7419321537017822
+      },
+      "right_wrist_cam": {
+        "rgb_mae": 31.711067708333335,
+        "gray_mae": 31.91731834411621,
+        "ssim": 0.5778236985206604,
+        "hist_tv": 0.3298741281032562,
+        "foreground_mae": 48.57036383758732,
+        "foreground_ssim": 0.37086591124534607,
+        "background_mae": 26.061603272836845,
+        "background_ssim": 0.6471741795539856
+      }
+    }
+  },
+  "cap_centroid_error_px": {
+    "waist_cam": 0.7156944581928687,
+    "chest_cam": 1.4560295134220598,
+    "left_wrist_cam": 1.8521884319829762,
+    "right_wrist_cam": 1.9879008706958372
+  }
+}
