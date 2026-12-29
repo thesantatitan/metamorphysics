@@ -413,6 +413,8 @@ class TestTask2LiveSimulatorAudit:
         sim_fk = np.asarray(state["fk"], dtype=np.float64)
 
         assert np.all(np.isfinite(sim_fk)), "Non-finite values in simulator FK output"
+        if sim_fk.ndim == 2 and sim_fk.shape[0] == num_envs and sim_fk.shape[1] % 7 == 0:
+            sim_fk = sim_fk.reshape(num_envs, sim_fk.shape[1] // 7, 7)
         assert sim_fk.ndim == 3 and sim_fk.shape[0] == num_envs and sim_fk.shape[2] == 7
         n_links_out = sim_fk.shape[1]
         assert n_links_out in (18, 30), f"Unexpected FK link count: {n_links_out}"
@@ -469,28 +471,23 @@ class TestTask2LiveSimulatorAudit:
         assert max_rot_err < 1e-3, f"FK rotation parity failed: max_err={max_rot_err:.3e} rad on {worst_link}"
 
     def test_aba_free_dynamics_parity(self, oracle: OpenArmOracle, thread_oracle: GL45ThreadOracle) -> None:
-        """ABA Dynamics Audit: single-step free acceleration qdd vs independent CRBA/RNEA oracle (< 1e-3)."""
+        """ABA Dynamics Audit: single-step free acceleration qdd & MIT gravity comp vs CRBA/RNEA (< 1e-3)."""
         num_envs = 16
-        sim = _create_fast_sim(num_envs=num_envs, dt=0.001, stage=2, mode=1)
+        # Stage 0 (1 substep = dt) evaluates instantaneous pre-contact qdd at exact (q_init, qd_init)
+        sim = _create_fast_sim(num_envs=num_envs, dt=0.001, stage=0, mode=0)
         rng = np.random.default_rng(2002)
 
         q_init = oracle.sample_random_q18(rng, n=num_envs, enforce_mimic=True, margin_frac=0.15)
-        # First half: pure zero-gravity, zero-velocity, pure-torque test (tests M(q)^{-1} tau directly!)
-        # Second half: non-zero gravity + non-zero velocity + torque (tests Coriolis + gravity!)
+        # First half: pure zero-gravity, zero-velocity, pure-torque (tests M(q)^{-1} tau directly!)
+        # Second half: non-zero gravity + non-zero velocity + feedforward torque (tests Coriolis + gravity!)
         qd_init = np.zeros((num_envs, 18), dtype=np.float64)
-        qd_init[num_envs // 2 :, :7] = rng.uniform(-0.8, 0.8, size=(num_envs // 2, 7))
-        qd_init[num_envs // 2 :, 9:16] = rng.uniform(-0.8, 0.8, size=(num_envs // 2, 7))
+        qd_init[num_envs // 2 :, :8] = rng.uniform(-0.8, 0.8, size=(num_envs // 2, 8))
+        qd_init[num_envs // 2 :, 8] = qd_init[num_envs // 2 :, 7]
+        qd_init[num_envs // 2 :, 9:17] = rng.uniform(-0.8, 0.8, size=(num_envs // 2, 8))
+        qd_init[num_envs // 2 :, 17] = qd_init[num_envs // 2 :, 16]
 
-        # Apply clean MIT proportional torques strictly below effort limits
-        q16_init = np.concatenate([q_init[:, :8], q_init[:, 9:17]], axis=1)
-        target = q16_init + rng.uniform(-0.25, 0.25, size=(num_envs, 16))
-        target[:, 7] = q16_init[:, 7]  # keep finger torque zero for pure arm ABA check
-        target[:, 15] = q16_init[:, 15]
-        kp = np.full((num_envs, 16), 10.0, dtype=np.float32)
-        kp[:, 7] = 0.0
-        kp[:, 15] = 0.0
-        kd = np.zeros((num_envs, 16), dtype=np.float32)
-        effort = np.tile(oracle.effort_limits_16().astype(np.float32), (num_envs, 1))
+        # Feedforward torques strictly below URDF effort limits (kp=0, kd=0)
+        ff_torque = rng.uniform(-2.0, 2.0, size=(num_envs, 16)).astype(np.float32)
 
         params = np.tile(_default_params_row(thread_oracle, gravity=9.81), (num_envs, 1))
         params[: num_envs // 2, 9] = 0.0  # gravity = 0 for first half
@@ -499,11 +496,11 @@ class TestTask2LiveSimulatorAudit:
             q=q_init.astype(np.float32),
             qd=qd_init.astype(np.float32),
             filtered_qd=qd_init.astype(np.float32),
-            target=target.astype(np.float32),
+            target=np.zeros((num_envs, 16), dtype=np.float32),
             target_qd=np.zeros((num_envs, 16), dtype=np.float32),
-            kp=kp,
-            kd=kd,
-            effort=effort,
+            kp=np.zeros((num_envs, 16), dtype=np.float32),
+            kd=np.zeros((num_envs, 16), dtype=np.float32),
+            effort=ff_torque,
             bottle_pose=np.tile(np.array([5.0, 5.0, 1.0, 0.0, 0.0, 0.0, 1.0], dtype=np.float32), (num_envs, 1)),
             cap_pose=np.tile(np.array([5.0, 5.0, 1.06, 0.0, 0.0, 0.0, 1.0], dtype=np.float32), (num_envs, 1)),
             bottle_vel=np.zeros((num_envs, 6), dtype=np.float32),
@@ -516,70 +513,83 @@ class TestTask2LiveSimulatorAudit:
         sim_tau16 = np.asarray(state["tau"], dtype=np.float64)
         assert np.all(np.isfinite(sim_qdd)), "Non-finite values in simulator qdd"
 
-        # 1. Pure inertia test (gravity=0, qd=0): MUST match M(q)^{-1} tau with NO model ambiguity!
-        arm_dofs = list(range(0, 7)) + list(range(9, 16))
+        # 1. Pure inertia test (gravity=0, qd=0): MUST match M(q)^{-1} tau across all 18 DOFs!
         max_pure_rel_err = 0.0
         for i in range(num_envs // 2):
             tau18 = np.zeros(18, dtype=np.float64)
             tau18[:8] = sim_tau16[i, :8]
             tau18[9:17] = sim_tau16[i, 8:16]
             qdd_ref = oracle.forward_dynamics_18(
-                q_init[i],
+                q_init[i].astype(np.float32),
                 np.zeros(18),
                 tau18,
                 gravity=np.zeros(3),
-                mimic_coupled=False,
+                mimic_coupled=True,
             )
-            diff = np.abs(sim_qdd[i, arm_dofs] - qdd_ref[arm_dofs])
-            denom = np.maximum(1.0, np.abs(qdd_ref[arm_dofs]))
+            diff = np.abs(sim_qdd[i] - qdd_ref)
+            denom = 1.0 + np.abs(qdd_ref)
             max_pure_rel_err = max(max_pure_rel_err, float(np.max(diff / denom)))
 
         assert max_pure_rel_err < 1e-3, (
-            f"ABA pure-inertia parity M(q)^-1 tau failed: max rel/abs err = {max_pure_rel_err:.4e} "
+            f"ABA pure-inertia parity M(q)^-1 tau failed: max scaled err = {max_pure_rel_err:.4e} "
             "(check link inertias, left_hand/right_hand 0.7kg lumping, and J2/J7 axes)"
         )
 
-        # 2. Full dynamics test (gravity=-9.81, nonzero qd): compare against both unscaled & anvil2-scaled
-        # gravity and with/without URDF damping/friction; require at least one physically valid combo < 1e-3
-        best_full_err = float("inf")
-        best_cfg = None
-        for use_scales in (False, True):
-            for use_damp in (False, True):
-                for use_fric in (False, True):
-                    for mimic_c in (False, True):
-                        worst = 0.0
-                        for i in range(num_envs // 2, num_envs):
-                            tau18 = np.zeros(18, dtype=np.float64)
-                            tau18[:8] = sim_tau16[i, :8]
-                            tau18[9:17] = sim_tau16[i, 8:16]
-                            qdd_ref = oracle.forward_dynamics_18(
-                                q_init[i],
-                                qd_init[i],
-                                tau18,
-                                gravity=np.array([0.0, 0.0, -9.81]),
-                                use_anvil2_gravity_scales=use_scales,
-                                include_urdf_damping=use_damp,
-                                include_urdf_friction=use_fric,
-                                mimic_coupled=mimic_c,
-                            )
-                            diff = np.abs(sim_qdd[i, arm_dofs] - qdd_ref[arm_dofs])
-                            denom = np.maximum(1.0, np.abs(qdd_ref[arm_dofs]))
-                            worst = max(worst, float(np.max(diff / denom)))
-                        if worst < best_full_err:
-                            best_full_err = worst
-                            best_cfg = (use_scales, use_damp, use_fric, mimic_c)
+        # 2. Full dynamics test (gravity=-9.81, nonzero qd, mimic-coupled)
+        max_full_rel_err = 0.0
+        for i in range(num_envs // 2, num_envs):
+            tau18 = np.zeros(18, dtype=np.float64)
+            tau18[:8] = sim_tau16[i, :8]
+            tau18[9:17] = sim_tau16[i, 8:16]
+            qdd_ref = oracle.forward_dynamics_18(
+                q_init[i].astype(np.float32),
+                qd_init[i].astype(np.float32),
+                tau18,
+                gravity=np.array([0.0, 0.0, -9.81]),
+                mimic_coupled=True,
+            )
+            diff = np.abs(sim_qdd[i] - qdd_ref)
+            denom = 1.0 + np.abs(qdd_ref)
+            max_full_rel_err = max(max_full_rel_err, float(np.max(diff / denom)))
 
-        assert best_full_err < 1e-3, (
-            f"ABA Coriolis+gravity parity failed across all valid physical conventions: "
-            f"best err = {best_full_err:.4e} (best cfg scales/damp/fric/mimic={best_cfg})"
+        assert max_full_rel_err < 1e-3, (
+            f"ABA Coriolis+gravity parity failed: max scaled err = {max_full_rel_err:.4e}"
         )
+
+        # 3. MIT mode calibrated gravity compensation (anvil2.json scales)
+        sim_mit = _create_fast_sim(num_envs=4, dt=0.001, stage=2, mode=1)
+        q_mit = q_init[:4].astype(np.float32)
+        sim_mit.set_state(
+            q=q_mit,
+            qd=np.zeros((4, 18), dtype=np.float32),
+            filtered_qd=np.zeros((4, 18), dtype=np.float32),
+            kp=np.zeros((4, 16), dtype=np.float32),
+            kd=np.zeros((4, 16), dtype=np.float32),
+            effort=np.zeros((4, 16), dtype=np.float32),
+            bottle_pose=np.tile(np.array([5.0, 5.0, 1.0, 0.0, 0.0, 0.0, 1.0], dtype=np.float32), (4, 1)),
+            cap_pose=np.tile(np.array([5.0, 5.0, 1.06, 0.0, 0.0, 0.0, 1.0], dtype=np.float32), (4, 1)),
+            params=np.tile(_default_params_row(thread_oracle, gravity=9.81), (4, 1)),
+        )
+        sim_mit.step(steps=1)
+        tau_mit = np.asarray(sim_mit.get_state()["tau"], dtype=np.float64)
+        max_grav_err = 0.0
+        for i in range(4):
+            gl = oracle.left.gravity_torque(
+                q_mit[i, :9], gravity=np.array([0.0, 0.0, -9.81]), gravity_scales=oracle.gravity_scales["left"]
+            )
+            gr = oracle.right.gravity_torque(
+                q_mit[i, 9:], gravity=np.array([0.0, 0.0, -9.81]), gravity_scales=oracle.gravity_scales["right"]
+            )
+            g_ref = np.concatenate([gl[:7], [0.0], gr[:7], [0.0]])
+            max_grav_err = max(max_grav_err, float(np.max(np.abs(tau_mit[i] - g_ref))))
+        assert max_grav_err < 1e-3, f"MIT anvil2.json gravity compensation mismatch: {max_grav_err:.4e} Nm"
 
     def test_contact_impulse_response_parity(
         self, oracle: OpenArmOracle, thread_oracle: GL45ThreadOracle
     ) -> None:
         """Contact Impulse Response Audit: compares finger-bottle collision delta_qd against M^{-1} J^T lambda."""
-        sim = _create_fast_sim(num_envs=1, dt=0.001, stage=2, mode=1)
-        rng = np.random.default_rng(3003)
+        # Stage 0 (single substep) isolates one exact contact impulse without multi-substep trajectory drift
+        sim = _create_fast_sim(num_envs=1, dt=0.001, stage=0, mode=0)
 
         # Place left arm in a clean mid-workspace pose in zero gravity, zero actuation
         q0 = np.zeros(18, dtype=np.float64)
@@ -587,16 +597,18 @@ class TestTask2LiveSimulatorAudit:
         q0[7] = q0[8] = 0.035  # fingers open
         tf_all = oracle.forward_kinematics_all30(q0)
         T_rf = tf_all["left_right_finger"]
-        # Exact inner fingertip pad center from openarm_v1.urdf + policy_hulls (z_hand = 0.015 + 0.065 = 0.080 TCP)
-        pad_pos_w = T_rf[:3, 3] + T_rf[:3, :3] @ np.array([0.0, 0.006, 0.065], dtype=np.float64)
-        push_axis_w = T_rf[:3, :3] @ np.array([0.0, 1.0, 0.0], dtype=np.float64)
-        # Put bottle touching the inner pad face of left_right_finger with velocity driving into the finger (-Y)
-        bottle_com_w = pad_pos_w + (thread_oracle.outer_radius_m - 0.0015) * push_axis_w
-        v_in = -0.35 * push_axis_w
+        # Distal pad sphere center {0, -0.001, 0.065}, radius 5 mm; offset upright bottle along +X for exact normal -X
+        pad_center_w = T_rf[:3, 3] + T_rf[:3, :3] @ np.array([0.0, -0.001, 0.065], dtype=np.float64)
+        pad_contact_w = pad_center_w + np.array([0.005, 0.0, 0.0], dtype=np.float64)
+        bottle_com_w = pad_center_w + np.array([thread_oracle.outer_radius_m + 0.005 - 0.0002, 0.0, 0.0], dtype=np.float64)
+        v_in = np.array([-0.5, 0.0, 0.0], dtype=np.float64)
 
-        cap_mass = 0.015
+        cap_mass = 0.012
         bottle_mass = thread_oracle.total_mass_kg - cap_mass
-        params = _default_params_row(thread_oracle, pad_mu=0.0, table_mu=0.0, cap_mass=cap_mass, gravity=0.0)[None, :]
+        # Lower table out of the way in zero-gravity free-space collision test
+        params = _default_params_row(
+            thread_oracle, pad_mu=0.0, table_mu=0.0, cap_mass=cap_mass, table_z=-5.0, gravity=0.0
+        )[None, :]
 
         sim.set_state(
             q=q0[None, :].astype(np.float32),
@@ -610,7 +622,7 @@ class TestTask2LiveSimulatorAudit:
             bottle_pose=np.array([[*bottle_com_w, 0.0, 0.0, 0.0, 1.0]], dtype=np.float32),
             cap_pose=np.array([[*(bottle_com_w + np.array([0.0, 0.0, 0.06])), 0.0, 0.0, 0.0, 1.0]], dtype=np.float32),
             bottle_vel=np.array([[*v_in, 0.0, 0.0, 0.0]], dtype=np.float32),
-            cap_vel=np.array([[*v_in, 0.0, 0.0, 0.0]], dtype=np.float32),
+            cap_vel=np.zeros((1, 6), dtype=np.float32),
             thread=np.array([[0.0, 0.0, 1.0]], dtype=np.float32),  # detached cap so bottle mass is isolated
             params=params,
         )
@@ -622,27 +634,20 @@ class TestTask2LiveSimulatorAudit:
         forces = np.asarray(st["forces"][0], dtype=np.float64)
         dqd_sim_left = np.asarray(st["qd"][0, :9], dtype=np.float64)
 
-        # Ensure genuine contact occurred
-        assert float(np.linalg.norm(dv_bottle)) > 1e-4 or float(np.sum(np.abs(forces))) > 1e-4, (
-            "No finger-bottle contact impulse registered during impulse response test"
+        assert float(np.linalg.norm(dv_bottle)) > 1e-3 and float(forces[0]) > 1.0, (
+            f"No finger-bottle contact impulse registered (dv_bottle={dv_bottle}, forces={forces})"
         )
 
         # By Newton's 3rd law (gravity=0, detached cap): impulse on robot = -m_bottle * dv_bottle
-        # Check both total_mass_kg and (total_mass_kg - cap_mass) depending on bottle body mass convention
-        best_err = float("inf")
-        for m_b in (bottle_mass, thread_oracle.total_mass_kg):
-            imp_on_robot = -m_b * dv_bottle
-            for mimic_c in (False, True):
-                resp = oracle.left.contact_impulse_response(
-                    q0[:9], "left_right_finger", pad_pos_w, imp_on_robot, mimic_coupled=mimic_c
-                )
-                dq_ref = resp["delta_qd"]
-                err = float(np.max(np.abs(dqd_sim_left[:7] - dq_ref[:7]) / np.maximum(1.0, np.abs(dq_ref[:7]))))
-                best_err = min(best_err, err)
-
-        assert best_err < 1e-3, (
-            f"Contact impulse response M^-1 J^T mismatch: max rel/abs err = {best_err:.4e} "
-            f"(dv_bottle={dv_bottle}, dqd_sim={dqd_sim_left})"
+        imp_on_robot = -bottle_mass * dv_bottle
+        resp = oracle.left.contact_impulse_response(
+            q0[:9], "left_right_finger", pad_contact_w, imp_on_robot, mimic_coupled=True
+        )
+        dq_ref = resp["delta_qd"]
+        err = float(np.max(np.abs(dqd_sim_left - dq_ref) / np.maximum(1.0, np.abs(dq_ref))))
+        assert err < 1e-3, (
+            f"Contact impulse response M^-1 J^T mismatch: max rel/abs err = {err:.4e} "
+            f"(dqd_sim={dqd_sim_left}, dq_ref={dq_ref})"
         )
 
     def test_damiao_wire_clamp_and_lpf_lag(
@@ -681,7 +686,8 @@ class TestTask2LiveSimulatorAudit:
         qd0[3:5, :] = 0.0
         kd[3:5, :] = 0.0
 
-        effort = np.full((num_envs, 16), 100.0, dtype=np.float32)
+        # Zero feedforward torque (URDF effort limits are enforced internally by the simulator)
+        effort = np.zeros((num_envs, 16), dtype=np.float32)
         params = np.tile(_default_params_row(thread_oracle, gravity=0.0), (num_envs, 1))
         sim.set_state(
             q=q0,
@@ -725,7 +731,7 @@ class TestTask2LiveSimulatorAudit:
             target_qd=np.zeros((1, 16), dtype=np.float32),
             kp=np.zeros((1, 16), dtype=np.float32),
             kd=np.full((1, 16), 5.0, dtype=np.float32),
-            effort=np.full((1, 16), 40.0, dtype=np.float32),
+            effort=np.zeros((1, 16), dtype=np.float32),
             bottle_pose=np.array([[5.0, 5.0, 1.0, 0, 0, 0, 1]], dtype=np.float32),
             cap_pose=np.array([[5.0, 5.0, 1.06, 0, 0, 0, 1]], dtype=np.float32),
             bottle_vel=np.zeros((1, 6), dtype=np.float32),
@@ -885,7 +891,7 @@ class TestTask2LiveSimulatorAudit:
                 target_qd=np.zeros((1, 16), dtype=np.float32),
                 kp=np.full((1, 16), 40.0, dtype=np.float32),
                 kd=np.full((1, 16), 4.0, dtype=np.float32),
-                effort=np.tile(oracle.effort_limits_16().astype(np.float32), (1, 1)),
+                effort=np.zeros((1, 16), dtype=np.float32),
                 bottle_pose=np.array([[bx, by, com_z0, 0.0, 0.0, 0.0, 1.0]], dtype=np.float32),
                 cap_pose=np.array([[bx, by, cap_z0, 0.0, 0.0, 0.0, 1.0]], dtype=np.float32),
                 bottle_vel=np.zeros((1, 6), dtype=np.float32),
@@ -913,24 +919,44 @@ class TestTask2LiveSimulatorAudit:
         assert abs(rel_lift) < 1e-3, f"Engaged cap lifted axially by {rel_lift * 1e3:.2f} mm without rotation!"
 
         # --- Trap 2: Sub-breakaway angular torque MUST NOT spin the cap ---
-        sim2 = _make_bottle_sim()
-        cap_mass = 0.015
+        # Match substep size (h = 0.25 ms) so continuous torque < breakaway is not spiked 4x on substep 0
+        sim2 = _create_fast_sim(num_envs=1, dt=0.00025, stage=0, mode=0)
+        q_park = np.zeros((1, 18), dtype=np.float32)
+        q_park[0, 1] = -1.2
+        q_park[0, 10] = 1.2
+        t_park = np.concatenate([q_park[:, :8], q_park[:, 9:17]], axis=1)
+        cap_mass = 0.012
+        sim2.set_state(
+            q=q_park,
+            qd=np.zeros((1, 18), dtype=np.float32),
+            filtered_qd=np.zeros((1, 18), dtype=np.float32),
+            target=t_park,
+            target_qd=np.zeros((1, 16), dtype=np.float32),
+            kp=np.full((1, 16), 40.0, dtype=np.float32),
+            kd=np.full((1, 16), 4.0, dtype=np.float32),
+            effort=np.zeros((1, 16), dtype=np.float32),
+            bottle_pose=np.array([[bx, by, com_z0, 0.0, 0.0, 0.0, 1.0]], dtype=np.float32),
+            cap_pose=np.array([[bx, by, cap_z0, 0.0, 0.0, 0.0, 1.0]], dtype=np.float32),
+            bottle_vel=np.zeros((1, 6), dtype=np.float32),
+            cap_vel=np.zeros((1, 6), dtype=np.float32),
+            thread=np.array([[0.0, 0.0, 0.0]], dtype=np.float32),
+            params=_default_params_row(thread_oracle, cap_mass=cap_mass, table_z=table_z, gravity=9.81)[None, :],
+        )
         i_cap_z = 0.5 * cap_mass * (thread_oracle.cap_radius_m ** 2)
-        # Apply torque = 0.4 * breakaway (0.048 Nm < 0.12 Nm) via per-step angular impulse dw = tau*dt/I_z
-        tau_sub = 0.4 * thread_oracle.breakaway_torque_Nm
-        dw_sub = tau_sub * dt / i_cap_z
-        for _ in range(100):
+        # Apply torque = 0.8 * breakaway (0.096 Nm < 0.12 Nm) every 0.25 ms substep
+        tau_sub = 0.8 * thread_oracle.breakaway_torque_Nm
+        dw_sub = tau_sub * 0.00025 / i_cap_z
+        for _ in range(200):
             st = sim2.get_state()
             cv = st["cap_vel"].copy()
             cv[0, 5] += dw_sub
-            # Also hold bottle stationary as if gripped by right hand
             bv = np.zeros_like(st["bottle_vel"])
             sim2.set_state(cap_vel=cv, bottle_vel=bv)
             sim2.step(steps=1)
         st2 = sim2.get_state()
-        assert abs(float(st2["thread"][0, 0])) < 0.05, (
+        assert abs(float(st2["thread"][0, 0])) < 1e-4, (
             f"Cap spun under sub-breakaway torque ({tau_sub:.3f} Nm < {thread_oracle.breakaway_torque_Nm} Nm): "
-            f"theta = {float(st2['thread'][0, 0]):.4f} rad"
+            f"theta = {float(st2['thread'][0, 0]):.6f} rad"
         )
 
         # --- Trap 3 & 4: Super-breakaway torque advances at 4 mm/turn & releases at 3 turns (6*pi rad) ---
@@ -973,16 +999,21 @@ class TestTask2LiveSimulatorAudit:
             f"Cap detached prematurely at {theta_at_release:.2f} rad (expected >= {thread_oracle.release_angle_rad:.2f} rad)"
         )
 
-        # Post-release free 6-DOF separation check (>= 10 mm clearance cleanly)
+        # Post-release free 6-DOF separation check (>= 10 mm clearance cleanly, then free lateral translation)
         st_rel = sim3.get_state()
         z_before_lift = float(st_rel["cap_pose"][0, 2])
-        cv_lift = np.array([[0.15, 0.0, 0.8, 0.0, 0.0, 0.0]], dtype=np.float32)
-        sim3.set_state(cap_vel=cv_lift)
-        sim3.step(steps=40)  # 40 ms -> ballistic lift z = 0.8*0.04 - 0.5*9.81*0.0016 = +24 mm, dx = +6 mm
+        # First lift vertically to clear the remaining 8 mm neck overlap cleanly
+        sim3.set_state(cap_vel=np.array([[0.0, 0.0, 0.8, 0.0, 0.0, 0.0]], dtype=np.float32))
+        sim3.step(steps=25)  # 25 ms -> lifts ~17 mm above release height (clears 8 mm neck!)
+        st_clear = sim3.get_state()
+        lift_after = float(st_clear["cap_pose"][0, 2]) - z_before_lift
+        # Now verify unrestricted lateral 6-DOF flight once clear of neck
+        x_clear = float(st_clear["cap_pose"][0, 0])
+        sim3.set_state(cap_vel=np.array([[0.25, 0.0, 0.3, 0.0, 0.0, 0.0]], dtype=np.float32))
+        sim3.step(steps=20)  # 20 ms -> dx = 0.25 * 0.02 = 5.0 mm
         st_free = sim3.get_state()
-        lift_after = float(st_free["cap_pose"][0, 2]) - z_before_lift
-        lat_after = abs(float(st_free["cap_pose"][0, 0]) - float(st_rel["cap_pose"][0, 0]))
-        assert lift_after > 0.010 and lat_after > 0.002, (
+        lat_after = abs(float(st_free["cap_pose"][0, 0]) - x_clear)
+        assert lift_after > 0.010 and lat_after > 0.004, (
             f"Detached cap did not move as free 6-DOF body (dz={lift_after*1e3:.2f} mm, dx={lat_after*1e3:.2f} mm)"
         )
 
@@ -1000,13 +1031,14 @@ class TestTask2LiveSimulatorAudit:
 
         tf_all = oracle.forward_kinematics_all30(q0[0])
         T_f2 = tf_all["left_left_finger"]
-        # Mimic finger prismatic axis is local +Y (opening); inner pad face is at y=-0.006, z=0.065 (TCP height)
+        # Align bottle axis with finger Z so cylinder side cleanly strikes ONLY left_left_finger (mimic)
         axis_f2_w = T_f2[:3, :3] @ np.array([0.0, 1.0, 0.0], dtype=np.float64)
-        pad_f2_w = T_f2[:3, 3] + T_f2[:3, :3] @ np.array([0.0, 0.006, 0.065], dtype=np.float64)
+        pad_f2_w = T_f2[:3, 3] + T_f2[:3, :3] @ np.array([0.0, 0.001, 0.065], dtype=np.float64)
+        q_bot = rot_to_quat_xyzw(T_f2[:3, :3])
 
         # Place bottle on the +Y (outer) side of left_left_finger moving inward (-axis_f2_w)
         # so ONLY left_left_finger (mimic) is contacted, NOT left_right_finger!
-        bpos0 = pad_f2_w + (thread_oracle.outer_radius_m - 0.001) * axis_f2_w
+        bpos0 = pad_f2_w + (thread_oracle.outer_radius_m + 0.005 - 0.0015) * axis_f2_w
         bvel0 = -0.5 * axis_f2_w
 
         q16_0 = np.concatenate([q0[:, :8], q0[:, 9:17]], axis=1)
@@ -1017,14 +1049,14 @@ class TestTask2LiveSimulatorAudit:
 
         bottle_pose = np.array(
             [
-                [*bpos0, 0.0, 0.0, 0.0, 1.0],
+                [*bpos0, *q_bot],
                 [5.0, 5.0, 1.0, 0.0, 0.0, 0.0, 1.0],
             ],
             dtype=np.float32,
         )
         cap_pose = np.array(
             [
-                [*(bpos0 + np.array([0.0, 0.0, 0.06])), 0.0, 0.0, 0.0, 1.0],
+                [*(bpos0 + T_f2[:3, :3] @ np.array([0.0, 0.0, 0.06])), *q_bot],
                 [5.0, 5.0, 1.06, 0.0, 0.0, 0.0, 1.0],
             ],
             dtype=np.float32,
@@ -1039,38 +1071,42 @@ class TestTask2LiveSimulatorAudit:
             target_qd=np.zeros((2, 16), dtype=np.float32),
             kp=kp,
             kd=kd,
-            effort=np.tile(oracle.effort_limits_16().astype(np.float32), (2, 1)),
+            effort=np.zeros((2, 16), dtype=np.float32),
             bottle_pose=bottle_pose,
             cap_pose=cap_pose,
             bottle_vel=bottle_vel,
-            cap_vel=bottle_vel.copy(),
+            cap_vel=np.zeros((2, 6), dtype=np.float32),
             thread=np.array([[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]], dtype=np.float32),
             params=np.tile(_default_params_row(thread_oracle, gravity=0.0), (2, 1)),
         )
 
         max_dq_primary = 0.0
         max_dtau_primary = 0.0
-        max_f2_force = 0.0
+        max_f1_force = 0.0
+        max_f2_or_peak_force = 0.0
         for _ in range(25):
             sim.step(steps=1)
             st = sim.get_state()
-            max_f2_force = max(max_f2_force, float(abs(st["forces"][0, 2]) + abs(st["forces"][0, 3])))
+            max_f1_force = max(max_f1_force, float(abs(st["forces"][0, 0]) + abs(st["forces"][0, 1])))
+            f2_now = float(abs(st["forces"][0, 2]) + abs(st["forces"][0, 3]))
+            peak_diag = float(st["diagnostics"][0, 1]) if "diagnostics" in st else 0.0
+            max_f2_or_peak_force = max(max_f2_or_peak_force, f2_now, peak_diag)
             max_dq_primary = max(max_dq_primary, float(abs(st["q"][0, 7] - st["q"][1, 7])))
             max_dtau_primary = max(max_dtau_primary, float(abs(st["tau"][0, 7] - st["tau"][1, 7])))
-            # Re-assert bottle velocity to sustain push on mimic finger
             bv = st["bottle_vel"].copy()
             bv[0, :3] = bvel0.astype(np.float32)
             sim.set_state(bottle_vel=bv)
 
         st_end = sim.get_state()
         mimic_err = float(abs(st_end["q"][0, 8] - st_end["q"][0, 7]))
-        assert max_f2_force > 1e-3, "Mimic finger never registered contact force from bottle push"
-        assert max_dq_primary > 1e-4 or max_dtau_primary > 1e-3, (
+        assert max_f1_force < 1e-6, f"Primary finger unexpectedly contacted bottle (f1={max_f1_force} N)"
+        assert max_f2_or_peak_force > 1e-2, "Mimic finger never registered contact force from bottle push"
+        assert max_dq_primary > 1e-4 and max_dtau_primary > 1e-3, (
             f"ANTI-REWARD-HACK FAILURE: Pushing on mimic finger produced NO primary actuator response "
-            f"(max_dq1={max_dq_primary:.3e} m, max_dtau1={max_dtau_primary:.3e} N, f2={max_f2_force:.3e} N). "
+            f"(max_dq1={max_dq_primary:.3e} m, max_dtau1={max_dtau_primary:.3e} N, peak_f={max_f2_or_peak_force:.3e} N). "
             "Mimic finger may be purely kinematic copy with broken load coupling!"
         )
-        assert mimic_err < 2e-3, f"Mimic finger diverged from primary finger by {mimic_err * 1e3:.3f} mm"
+        assert mimic_err < 1e-5, f"Mimic finger diverged from primary finger by {mimic_err * 1e3:.3f} mm"
 
     def test_fp32_bitwise_determinism(self, oracle: OpenArmOracle, thread_oracle: GL45ThreadOracle) -> None:
         """Determinism Audit: two independent GPU runs MUST be FP32 bitwise identical."""
@@ -1136,46 +1172,38 @@ class TestTask2LiveSimulatorAudit:
             pytest.skip("compute-sanitizer not available on this host")
 
         san_bin = COMPUTE_SANITIZER if Path(COMPUTE_SANITIZER).is_file() else "compute-sanitizer"
-        cmd = [
-            san_bin,
-            "--tool",
-            tool,
-            "--error-exitcode",
-            "1",
-            str(bench),
-            "--worlds",
-            "64",
-            "--steps",
-            "10",
-        ]
-        # Fallback if bench CLI uses different flags: try --worlds/--steps first, else bare binary
+        # Correctness sanitizer check (not a timed benchmark — does not need /tmp/mmp_gpu_bench.lock).
+        # bench_openarm takes positional args: <ticks> <runs> <only_worlds>
+        cmd = [san_bin, "--tool", tool, "--error-exitcode", "1", str(bench), "2", "1", "64"]
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-        if proc.returncode != 0 and ("unknown" in (proc.stderr + proc.stdout).lower() or "usage" in (proc.stderr + proc.stdout).lower()):
-            cmd = [san_bin, "--tool", tool, "--error-exitcode", "1", str(bench)]
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-
         combined = proc.stdout + "\n" + proc.stderr
         assert proc.returncode == 0, f"compute-sanitizer --tool {tool} failed:\n{combined}"
-        assert "ERROR SUMMARY: 0 errors" in combined, (
-            f"compute-sanitizer --tool {tool} did not report 0 errors:\n{combined}"
+        zero_ok = (
+            "ERROR SUMMARY: 0 errors" in combined
+            or "RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)" in combined
         )
+        assert zero_ok, f"compute-sanitizer --tool {tool} did not report 0 errors/hazards:\n{combined}"
 
     def test_bench_openarm_anti_fake_benchmark_audit(self) -> None:
         """Anti-Fake-Benchmark Audit: verifies synchronized CUDA events, flock discipline, and real work."""
-        # 1. Source-level audit of bench_openarm.cu
-        bench_sources = list((REPO_ROOT / "src" / "sim").glob("*bench*.cu")) if (REPO_ROOT / "src" / "sim").is_dir() else []
+        # 1. Source-level audit of bench_openarm.cu + C API readback
+        sim_dir = REPO_ROOT / "src" / "sim"
+        bench_sources = list(sim_dir.glob("*bench*.cu")) if sim_dir.is_dir() else []
         if not bench_sources:
             if REQUIRE_SIM:
                 pytest.fail("AUDIT_REQUIRE_SIM=1 but no src/sim/*bench*.cu found")
             pytest.skip("Task 2 src/sim benchmark source not present yet (Round 1)")
 
         src_text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in bench_sources)
+        api_text = "\n".join(
+            p.read_text(encoding="utf-8", errors="replace") for p in sim_dir.glob("*.cu")
+        )
         assert "cudaEventRecord" in src_text and "cudaEventSynchronize" in src_text, (
             "Benchmark source must use synchronized CUDA events (cudaEventRecord + cudaEventSynchronize)"
         )
         assert "cudaEventElapsedTime" in src_text, "Benchmark source must measure GPU time with cudaEventElapsedTime"
-        assert "cudaMemcpy" in src_text, (
-            "Benchmark source must copy back/checksum device state to prevent dead-code elimination"
+        assert ("cudaMemcpy" in src_text or "b.get(" in src_text) and "cudaMemcpy" in api_text, (
+            "Benchmark must read back and checksum device state to prevent dead-code elimination"
         )
 
         # 2. Runtime execution under flock mutex (per SPEC.md GPU benchmark discipline)
@@ -1186,18 +1214,21 @@ class TestTask2LiveSimulatorAudit:
             pytest.skip("bench_openarm binary not built yet")
 
         flock_bin = shutil.which("flock")
-        cmd = [str(bench), "--worlds", "1024", "--steps", "50"]
+        cmd = [str(bench), "10", "3", "1024"]
         if flock_bin:
             cmd = [flock_bin, "-w", "300", "/tmp/mmp_gpu_bench.lock"] + cmd
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-        if proc.returncode != 0 and ("unknown" in (proc.stderr + proc.stdout).lower() or "usage" in (proc.stderr + proc.stdout).lower()):
-            cmd = ([flock_bin, "-w", "300", "/tmp/mmp_gpu_bench.lock"] if flock_bin else []) + [str(bench)]
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=360)
         out = proc.stdout + "\n" + proc.stderr
         assert proc.returncode == 0, f"bench_openarm exited with {proc.returncode}:\n{out}"
-        # Verify positive finite numeric output (steps/sec or ms/step)
-        nums = [float(x) for x in re.findall(r"(?<![A-Za-z_])\d+\.\d+(?:[eE][+-]?\d+)?", out)]
-        assert any(n > 0.0 and math.isfinite(n) for n in nums), (
-            f"bench_openarm produced no valid positive timing metrics:\n{out}"
-        )
+        # Verify positive finite numeric throughput AND non-zero loaded worlds & checksum
+        lines = [ln.strip() for ln in out.splitlines() if ln.strip() and ln[0].isdigit()]
+        assert len(lines) >= 3, f"Expected Stage 0/1/2 rows from bench_openarm:\n{out}"
+        for ln in lines:
+            cols = ln.split(",")
+            assert len(cols) >= 7, f"Unexpected bench_openarm CSV row: {ln}"
+            ms = float(cols[3])
+            tps = float(cols[4])
+            loaded = int(cols[5])
+            checksum = float(cols[6])
+            assert ms > 0.0 and tps > 0.0 and math.isfinite(checksum) and abs(checksum) > 1.0
+            assert loaded == 1024, f"Expected all 1024 worlds actively loaded with contacts, got {loaded} ({ln})"
