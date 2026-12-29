@@ -32,7 +32,8 @@ __global__ void resetKernel(Buffers data, int n) {
     p[THREAD_MU] = model::thread_friction;
     // unverified_placeholder: friction pair, cap mass, initial gains and posture.
     p[PAD_MU] = .8f;
-    p[TABLE_MU] = .45f;
+    // Stock PGS multiplies object (0.8) and default table (sqrt(0.7)) friction.
+    p[TABLE_MU] = .8f * sqrtf(.7f);
     p[CAP_MASS] = .012f;
     p[TABLE_Z] = tz0;
     p[GRAVITY] = 9.81f;
@@ -46,6 +47,8 @@ __device__ __noinline__ void runArm(Arm &arm, Buffers b, int side, float h, int 
 __device__ __noinline__ void detect(Pads &pads, Arm &arm, Body &b, Body &c, float table, float margin,
                                     int stage) {
     pads.build(arm, b, c, table, margin, stage);
+    if (stage == STAGE_2)
+        pads.seed(arm, b, c);
 }
 // Adapted depth-triggered split projection: correct residual position errors
 // without injecting velocity. Keep the ideal screw transform during correction.
@@ -114,16 +117,17 @@ __global__ void advanceKernel(Buffers data, int n, float dt, int stage, int mode
                 loose.build(b, c, margin);
             screw.friction = screw.axialImpulse = 0;
             float gImpulse = fmaxf(p[GRAVITY], 0.f) * h;
-            bool seeded = glass.seed(b, gImpulse * (b.mass + (screw.detached ? 0 : c.mass)));
+            bool seeded = glass.seed(b, b.mass + (screw.detached ? 0 : c.mass), h, gImpulse, stage);
             if (screw.detached)
-                lid.seed(c, gImpulse * c.mass);
+                lid.seed(c, c.mass, h, gImpulse, stage);
             else if (seeded)
                 screw.solve(b, c, p, h);
             for (int iter = 0; iter < sweeps; iter++) {
                 glass.sweep(b, h, stage, p[TABLE_MU], iter & 1);
                 lid.sweep(c, h, stage, p[TABLE_MU], iter & 1);
+                // Balance the residual from solving one finger last across substeps.
                 for (int side = 0; side < 2; side++)
-                    pads[side].sweep(arms[side], b, c, h, stage, p);
+                    pads[side].sweep(arms[side], b, c, h, stage, p, stage == STAGE_2 && (sub & 1));
                 if (screw.detached)
                     loose.sweep(b, c, h, stage, p[THREAD_MU]);
                 else
