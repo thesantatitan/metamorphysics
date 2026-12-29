@@ -1,0 +1,224 @@
+{
+  "output_path": "configs/reset_bank.npz",
+  "size_bytes": 697099,
+  "build_time_s": 19.723,
+  "summary": {
+    "total": 3072,
+    "families": {
+      "init": {
+        "count": 1024,
+        "bottle_pos_min_m": [
+          0.30000001192092896,
+          -0.14990000426769257,
+          0.3479500114917755
+        ],
+        "bottle_pos_max_m": [
+          0.419730007648468,
+          -0.010099999606609344,
+          0.3479500114917755
+        ],
+        "bottle_tilt_deg_min_max": [
+          0.0,
+          0.0
+        ],
+        "cap_unscrew_progress_min_max": [
+          0.0,
+          0.0
+        ],
+        "left_finger_mm_min_max": [
+          50.0,
+          50.0
+        ],
+        "right_finger_mm_min_max": [
+          27.24827003479004,
+          49.85342788696289
+        ],
+        "right_holding_fraction": 0.3330078125,
+        "left_holding_fraction": 0.0,
+        "verify_right_loaded_fraction": 0.3330078125,
+        "verify_left_loaded_fraction": 0.0,
+        "verify_max_penetration_mm": 0.1903437077999115,
+        "verify_max_peak_force_n": 7.636580944061279,
+        "verify_max_tilt_deg": 0.008078883402049541,
+        "substages": {
+          "pre_grasp_approach": 342,
+          "enveloping_closing": 341,
+          "table_grasped": 341
+        }
+      },
+      "grasped": {
+        "count": 1024,
+        "bottle_pos_min_m": [
+          0.2852199971675873,
+          -0.15088999271392822,
+          0.35207000374794006
+        ],
+        "bottle_pos_max_m": [
+          0.38874000310897827,
+          0.03141999989748001,
+          0.5044000148773193
+        ],
+        "bottle_tilt_deg_min_max": [
+          0.1962292755546706,
+          16.674033878654036
+        ],
+        "cap_unscrew_progress_min_max": [
+          0.0,
+          0.0
+        ],
+        "left_finger_mm_min_max": [
+          36.00474548339844,
+          49.99067306518555
+        ],
+        "right_finger_mm_min_max": [
+          26.788341522216797,
+          28.482376098632812
+        ],
+        "right_holding_fraction": 1.0,
+        "left_holding_fraction": 0.0,
+        "verify_right_loaded_fraction": 1.0,
+        "verify_left_loaded_fraction": 0.0,
+        "verify_max_penetration_mm": 0.00036135315895080566,
+        "verify_max_peak_force_n": 1.6359633207321167,
+        "verify_max_tilt_deg": 17.145740509033203,
+        "traj_s_right_min_max": [
+          0.0004683464067056775,
+          0.998932421207428
+        ],
+        "traj_s_left_min_max": [
+          0.0014319854089990258,
+          0.9975557327270508
+        ]
+      },
+      "unscrew-progress": {
+        "count": 1024,
+        "bottle_pos_min_m": [
+          0.28852999210357666,
+          -0.02717999927699566,
+          0.4004499912261963
+        ],
+        "bottle_pos_max_m": [
+          0.34292998909950256,
+          0.03641999885439873,
+          0.4644300043582916
+        ],
+        "bottle_tilt_deg_min_max": [
+          0.1419183827897813,
+          15.529665186463568
+        ],
+        "cap_unscrew_progress_min_max": [
+          0.002290639327839017,
+          0.9949987530708313
+        ],
+        "left_finger_mm_min_max": [
+          26.555376052856445,
+          49.970054626464844
+        ],
+        "right_finger_mm_min_max": [
+          26.77752113342285,
+          28.471420288085938
+        ],
+        "right_holding_fraction": 1.0,
+        "left_holding_fraction": 0.5,
+        "verify_right_loaded_fraction": 1.0,
+        "verify_left_loaded_fraction": 0.5,
+        "verify_max_penetration_mm": 0.006137415766716003,
+        "verify_max_peak_force_n": 1.7271788120269775,
+        "verify_max_tilt_deg": 15.536200523376465,
+        "substages": {
+          "left_near_cap_open": 512,
+          "left_holding_cap": 512
+        }
+      }
+    }
+  },
+  "generation_stats": {
+    "geometric_attempts": {
+      "init": 2268,
+      "grasped": 1458,
+      "unscrew-progress": 1914
+    },
+    "physics_candidates_tested": {
+      "init": 1612,
+      "grasped": 1383,
+      "unscrew-progress": 1384
+    },
+    "right_transport_waypoints": [
+      [
+        0.080235,
+        0.148766,
+        -0.262769,
+        0.965948,
+        0.064345,
+        0.204464,
+        0.519877
+      ],
+      [
+        0.032924,
+        0.346907,
+        -0.185022,
+        1.368544,
+        0.238518,
+        0.482308,
+        0.198731
+      ],
+      [
+        0.069112,
+        0.353255,
+        -0.29415,
+        1.392521,
+        0.219116,
+        0.622178,
+        0.197928
+      ],
+      [
+        0.142721,
+        0.256574,
+        -0.443917,
+        1.285631,
+        0.103915,
+        0.651842,
+        0.269235
+      ]
+    ],
+    "left_transport_waypoints": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.570796,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.065771,
+        -0.227728,
+        0.043312,
+        1.676036,
+        -0.238396,
+        -0.483092,
+        0.030619
+      ],
+      [
+        0.209953,
+        -0.228674,
+        0.1744,
+        1.81689,
+        -0.18043,
+        -0.571557,
+        -0.005127
+      ]
+    ]
+  },
+  "stock_bullet4_audit": {
+    "checked": 36,
+    "per_family": 12,
+    "max_penetration_mm": 4.576684907078743,
+    "p95_penetration_mm": 1.288511324673891,
+    "force_stops": 1,
+    "right_loaded_on_holding": 0.9705882352941176,
+    "left_loaded_on_holding": 0.375
+  },
+  "preview_png": "docs/artifacts/reset_bank_preview.png"
+}
