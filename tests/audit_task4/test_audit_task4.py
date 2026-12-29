@@ -1281,10 +1281,12 @@ extern "C" int run_gpu_bucket_isolation_audit(unsigned long long* out_metrics_24
                 assert any(r.failed == 1 and r.done == 1 and r.reward == -1.0 for r in e3)
                 assert not any(r.full_success == 1 for r in e3)
 
-            # Exploit 4: Tipped bottle (31 deg and 30 deg) -> full_success=False
+            # Exploit 4: Tipped bottle (31 deg and 30 deg) -> full_success=False AND 0 unscrew progress while tilted!
             for tilt_deg in (30.0, 31.0):
                 e4 = eval_astra_score(make_exploit_4_tipped_bottle(tilt_deg=tilt_deg))
                 assert not any(r.full_success == 1 for r in e4), f"Astra Exploit 4 ({tilt_deg} deg) gave full_success!"
+                # Steps 80..99 are tilted during attached unscrewing -> must earn 0.0 unscrew progress
+                assert all(r.progress == 0.0 for r in e4[80:]), f"Astra Exploit 4 ({tilt_deg} deg) leaked tilted unscrew progress!"
 
             # Exploit 5: Short hold (0.49 s) and disjoint bursts -> full_success=False
             e5a = eval_astra_score(make_exploit_5_short_hold(hold_s=0.49, dt_s=0.01, split_with_gap=False))
@@ -1452,14 +1454,52 @@ extern "C" int run_gpu_bucket_isolation_audit(unsigned long long* out_metrics_24
             assert [r["width"] for r in rows] == [64, 96, 128]
             assert [r["adam_step"] for r in rows] == [24, 48, 72]
             assert [r["norm_count"] for r in rows] == [1536, 3072, 4608]
-            # Verify loading STAGE_2 checkpoint into STAGE_0 is rejected
+            # 3) Save STAGE_0 (width=64) checkpoint and run deterministic --eval on unmodified STAGE_2
+            fast_ckpt = Path(tmpdir) / "fast.chk"
+            subprocess.run(
+                [
+                    str(build_dir / "openarm_ppo_graph"),
+                    "--worlds", "128", "--steps", "4", "--horizon", "5",
+                    "--precision", "fp32", "--seed", "17",
+                    "--stage", "0,3", "--save", str(fast_ckpt),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            t1 = Path(tmpdir) / "eval1.env"
+            t2 = Path(tmpdir) / "eval2.env"
+            eval_rows = []
+            for tr_path in (t1, t2):
+                ev_out = subprocess.check_output(
+                    [
+                        str(build_dir / "openarm_ppo_graph"),
+                        "--worlds", "128", "--steps", "4", "--horizon", "5",
+                        "--precision", "fp32", "--seed", "17",
+                        "--eval", "--load", str(fast_ckpt), "--trace", str(tr_path),
+                    ],
+                    text=True,
+                ).splitlines()
+                assert len(ev_out) == 1
+                eval_rows.append(json.loads(ev_out[0]))
+            er = eval_rows[0]
+            assert er["mode"] == "eval"
+            assert er["stage"] == 2
+            assert er["width"] == 64
+            assert er["graph"] == 1
+            assert er["adam_step"] == 24
+            assert er["norm_count"] == 1536
+            assert sum(m["episodes"] for m in er["buckets"].values()) == 128
+            assert eval_rows[0]["buckets"] == eval_rows[1]["buckets"]
+            assert t1.read_bytes() == t2.read_bytes(), "Deterministic STAGE_2 eval trace was not byte-repeatable!"
+
+            # Verify --eval on STAGE_0 is strictly rejected!
             bad_cmd = [
                 str(build_dir / "openarm_ppo_graph"),
                 "--worlds", "128", "--steps", "4", "--horizon", "5",
-                "--precision", "fp32", "--stage", "0,2", "--load", str(ckpt),
+                "--precision", "fp32", "--eval", "--stage", "0,2", "--load", str(fast_ckpt),
             ]
             bad_proc = subprocess.run(bad_cmd, capture_output=True, text=True)
-            assert bad_proc.returncode != 0, "Loading STAGE_2 checkpoint into STAGE_0 should fail!"
+            assert bad_proc.returncode != 0, "--eval on STAGE_0 must be rejected!"
 
     def test_astra_surrogate_switcher_audit(self) -> None:
         """Directly audits Astra's Python `openarm_mmp.surrogate.Switcher` against

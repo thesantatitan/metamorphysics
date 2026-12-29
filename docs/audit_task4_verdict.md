@@ -1,13 +1,39 @@
-# Task 4 Round 2 Adversarial Oversight Verdict (Neon Audit of Astra `ac7586e9`)
+# Task 4 Adversarial Oversight Verdict (Neon Audit of Astra `ac7586e9` -> `732d6c1d`)
 
-- **Audited Builder Commit**: `ac7586e9a2556b21e85e79e6478e07a774e73c76` (`t3/task-4-astra-single-graph-mmp_ppo-anti`)
+- **Final Audited Builder Commit (Round 3)**: `732d6c1d10ba3e4ee91b8379dbd5a54e4005df93` (`t3/task-4-astra-single-graph-mmp_ppo-anti`)
+- **Prior Round 2 Commit**: `ac7586e9a2556b21e85e79e6478e07a774e73c76` (`FAIL`, 2 blocking findings — both resolved in Round 3)
 - **Audit Workspace (`ssh popdesk`)**: `~/metamorphysics-mmp/work/task4_audit/` (clean build from source with CUDA 12.3.107, `-DCMAKE_CUDA_ARCHITECTURES=86`, CUTLASS v4.9.0, Task 2 `libopenarm_fast_sim.so`)
 - **Auditor**: Neon (Task 4 Overseer & Adversarial Anti-Reward-Hacking Auditor)
-- **VERDICT**: **FAIL (2 BLOCKING FINDINGS)**
+- **FINAL VERDICT (Round 3)**: **PASS**
 
 ---
 
-## Executive Summary
+## Round 3 Re-Verification Summary (`732d6c1d10ba3e4ee91b8379dbd5a54e4005df93`)
+
+All 2 Round 2 blocking findings and both non-blocking hygiene recommendations were resolved cleanly in `732d6c1d` and independently verified from source on `ssh popdesk`:
+
+| Item | Resolution Verified in `732d6c1d` | Status |
+|---|---|---|
+| **Blocking Finding #1** (Deterministic unmodified `STAGE_2` eval & width/stage decoupling) | `openarm_ppo_graph.cu` decodes architecture width (`64/96/128`) from OAP1 header independently of physics `b.stage = 2`, enforces `--eval` on `STAGE_2` only (rejects `--eval --stage 0`), calls `net.set_mode(true, false)`, disables DR (`dr = 0`), gives each world 1 vote (`e.counted`), and asserts bitwise learner state identity (`*result == *previous`). `train_ppo.py` runs `eval` at the end of `ablate` with SHA-256 verification before/after. Verified live on both fixture (byte-identical repeated traces) and Task 2 `--sim` (`width=64` checkpoint evaluated deterministically on `STAGE_2`). | **RESOLVED / PASS** |
+| **Blocking Finding #2** (Python `Switcher.step` masked-solver `NaN` pollution) | `python/openarm_mmp/surrogate.py:90-92` masks `err_sq` accumulation via `torch.where(analytical[:, None], err_sq, 0.0)`, matching CUDA `openarm_surrogate.cu:60`. Verified live with `NaN`-filled skipped rows (`sw.sums[~mask] == 0.0`, all finite). | **RESOLVED / PASS** |
+| **Hygiene #1** (Dense unscrew progress while bottle tilted `>= 30°`) | `src/rl/openarm_task_mdp.cuh:77` gates unscrew progress on `p.bottle_tilt_deg < 30.f` while advancing `e.peak` (no retroactive recovery credit). Verified live in Neon's GPU Exploit 4 harness. | **RESOLVED / PASS** |
+| **Hygiene #2** (Forward-pass output identity for `State::widen`) | `src/rl/task4_checks.cu:7-38` (`widening_test()`) verifies actual `mmp_ppo` actor means and critic values match to `<= 1e-6f` across both `64 -> 96` and `96 -> 128` widening on 128 observations. | **RESOLVED / PASS** |
+
+### Round 3 Exact Verification Counts (`ssh popdesk`, CUDA 12.3 / `sm_86`)
+
+- **Neon Strict Adversarial Suite (`AUDIT_REQUIRE_ASTRA=1 pytest -v tests/audit_task4/test_audit_task4.py`)**: **56 passed, 0 failed, 0 skipped** (7.24 s) — includes all 6 live GPU MDP exploits (with tilted progress gate), masked-solver `NaN` regression, independent FP32 PPO parity (`< 1e-5`), `STAGE_0` (`width=64`) deterministic `--eval` on unmodified `STAGE_2` with byte-identical trace repeatability, and rejection of `--eval --stage 0`.
+- **Astra Regression Suite (`pytest -v tests/test_task4_ppo_curriculum.py`)**: **5 passed, 0 failed** (10.29 s).
+- **Live `--sim` `STAGE_0 -> STAGE_2` Deterministic Eval Repro**: `width=64` checkpoint (`sha256: 3e9438af33560e5e911f8c0fe6420a351028a2ee21a23d1fda165202c0a090f2`) executed twice via `train_ppo eval --sim` on unmodified `STAGE_2` (`mode="eval"`, `stage=2`, `width=64`, `graph=1`, unchanged `adam_step=16` & `norm_count=256`, identical `from_home` bucket counts `64/64`).
+- **Independent `compute-sanitizer` (CUDA 12.3, `sm_86`) — 12/12 CLEAN**:
+  - `build/src/rl/task4_checks` (with `widening_test`, MDP, FP32/FP16 hybrid): `memcheck` **0 errors**, `racecheck` **0 hazards**, `synccheck` **0 errors**, `initcheck` **0 errors**.
+  - `build/src/rl/openarm_ppo_graph --sim` (training): `memcheck` **0 errors**, `racecheck` **0 hazards**, `synccheck` **0 errors**, `initcheck` **0 errors**.
+  - `build/src/rl/openarm_ppo_graph --sim --eval` (`STAGE_0` width-64 checkpoint on `STAGE_2`): `memcheck` **0 errors**, `racecheck` **0 hazards**, `synccheck` **0 errors**, `initcheck` **0 errors**.
+
+**Remaining Non-Blocking Note**: In Astra's 4,096-world Task 2 deterministic `STAGE_2` evaluation table, no arm yet achieved a physical unscrewing success (`fast_only` tripped force-stop & penetration on 4,096/4,096 trials; `curriculum` and `final_only` timed out with 0/4,096 safety violations). This is honestly disclosed without inflating or substituting benchmarks; achieving physical bottle-unscrewing mastery on the integrated Task 2 solver remains downstream calibration/reward-shaping/training work once all workstreams merge.
+
+---
+
+## Round 2 Historical Audit Record (`ac7586e9a2556b21e85e79e6478e07a774e73c76`)
 
 Astra's core CUDA RL stack is unusually strong on anti-reward-hacking, numerical parity, single-CUDA-graph capture, memory safety, and honest reporting:
 - **All 6 adversarial reward-hacking exploits** were injected directly into Astra's compiled `openarm_task_mdp.cuh` (`openarm::score`, `holding_pose`, `full_success`) and GPU `d_eval_metrics[0..3]` kernels — **6/6 BLOCKED** cleanly.
