@@ -1,0 +1,690 @@
+{
+  "provenance": "anvil2_sysid",
+  "source": "/home/anvil/anvil/data",
+  "workcell_source": "/home/anvil/.anvil/workcell.json",
+  "cache": "/home/devrajput/metamorphysics-mmp/data/anvil",
+  "files": [
+    {
+      "path": "workcell.json",
+      "split": "metadata",
+      "robot_only": false,
+      "size_bytes": 3794,
+      "sha256": "bf61632129a021a031a604c129f40cd185ae3891e73f7c133905006de2b300c7"
+    },
+    {
+      "path": "actuator-sysid-stationary/0001.mcap",
+      "split": "train",
+      "robot_only": false,
+      "size_bytes": 25158918,
+      "sha256": "5dd8338643ed211a03ab59e3f4ddbab661946fa69201fa2a66c60b2eb16dda43",
+      "start_log_ns": 1796648207423912164,
+      "end_log_ns": 1796648209490893460,
+      "duration_ns": 2066981296,
+      "topics": {
+        "/robot_description": 1,
+        "/camera/waist_cam/image": 123,
+        "/camera/waist_cam/stamps": 123,
+        "/camera/right_wrist_cam/image": 124,
+        "/camera/right_wrist_cam/stamps": 124,
+        "/controller/joint_trajectory/command": 1,
+        "/events": 6,
+        "/camera/left_wrist_cam/image": 124,
+        "/camera/left_wrist_cam/stamps": 124,
+        "/camera/chest_cam/image": 123,
+        "/camera/chest_cam/stamps": 123,
+        "/robot/state": 203,
+        "/robot/joint_states": 203,
+        "/robot/tcp": 203,
+        "/robot/command": 203,
+        "/robot/timing": 203,
+        "/controller/joint/trace": 203
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j1/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 596496,
+      "sha256": "566c95a926fea1967e2ca22dcc4d853716e6fb65e5bbdec76150cda601f2a0c1",
+      "start_log_ns": 1796649898112376422,
+      "end_log_ns": 1796649946542374749,
+      "duration_ns": 48429998327,
+      "topics": {
+        "/robot/state": 4844,
+        "/robot/command": 4844
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j2/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 589591,
+      "sha256": "6a86565b67f984b631843969edf1907fda789e50627d80b15b1dc37c4ac66807",
+      "start_log_ns": 1796649946680374453,
+      "end_log_ns": 1796649995064374836,
+      "duration_ns": 48384000383,
+      "topics": {
+        "/robot/state": 4840,
+        "/robot/command": 4840
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j3/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 572768,
+      "sha256": "f2b352efae3cc5421ac535dfd3fc9be76e02053680a443bf285ff51531155277",
+      "start_log_ns": 1796649995220374436,
+      "end_log_ns": 1796650043712374631,
+      "duration_ns": 48492000195,
+      "topics": {
+        "/robot/state": 4851,
+        "/robot/command": 4851
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j4/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 582425,
+      "sha256": "9812b1bcc4155321d4780a20b1deb7425c9c98db30a519c442797b46477a2874",
+      "start_log_ns": 1796649032488374369,
+      "end_log_ns": 1796649080978374425,
+      "duration_ns": 48490000056,
+      "topics": {
+        "/robot/state": 4850,
+        "/robot/command": 4850
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j5/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 555404,
+      "sha256": "1d436dafb227291943c3c55132838c4d0e979b2e38364efce9b5fe4261099ec0",
+      "start_log_ns": 1796649081116374520,
+      "end_log_ns": 1796649129554375476,
+      "duration_ns": 48438000956,
+      "topics": {
+        "/robot/state": 4845,
+        "/robot/command": 4845
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j6/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 568407,
+      "sha256": "afd0cc2679baecb254100a52675ad2485d09658ba8a80528ddb7fd2b56d0970f",
+      "start_log_ns": 1796649129688374391,
+      "end_log_ns": 1796649178134374609,
+      "duration_ns": 48446000218,
+      "topics": {
+        "/robot/state": 4846,
+        "/robot/command": 4846
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-left-j7/0002.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 551318,
+      "sha256": "2b0107f1d1d1ad173a5dc4269ecd17b187e2f1d7dc21e9402b04a77fe65d981c",
+      "start_log_ns": 1796649216412375640,
+      "end_log_ns": 1796649264838375483,
+      "duration_ns": 48425999843,
+      "topics": {
+        "/robot/state": 4844,
+        "/robot/command": 4844
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j1/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 576175,
+      "sha256": "abecd4e0c688f17d97c64a4225a21aa8b5bc29078d7606d1a295cf0efe64add8",
+      "start_log_ns": 1796649541362374861,
+      "end_log_ns": 1796649589778374454,
+      "duration_ns": 48415999593,
+      "topics": {
+        "/robot/state": 4843,
+        "/robot/command": 4843
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j2/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 564184,
+      "sha256": "aafaeb445e9ba566d05c86fb4de5303d59a95b47e495fc40570083786d679ea4",
+      "start_log_ns": 1796649589918374431,
+      "end_log_ns": 1796649638318374671,
+      "duration_ns": 48400000240,
+      "topics": {
+        "/robot/state": 4841,
+        "/robot/command": 4841
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j3/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 568574,
+      "sha256": "e8489d0ec4278c1a8e6de53854321e0ff2695dbad69873bde073fbe80e0e8168",
+      "start_log_ns": 1796649638458375170,
+      "end_log_ns": 1796649686844374707,
+      "duration_ns": 48385999537,
+      "topics": {
+        "/robot/state": 4840,
+        "/robot/command": 4840
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j4/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 567774,
+      "sha256": "5a392130963e8e79b8398710e0f5ac69cddc565c6db91fe274fb55f474e29644",
+      "start_log_ns": 1796649264972374419,
+      "end_log_ns": 1796649313386375616,
+      "duration_ns": 48414001197,
+      "topics": {
+        "/robot/state": 4843,
+        "/robot/command": 4843
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j5/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 540846,
+      "sha256": "4fc0e87e147613774287bcace78e6d44c4d8acb9354eb3243f334595a0b4c98f",
+      "start_log_ns": 1796649313520374458,
+      "end_log_ns": 1796649361950374451,
+      "duration_ns": 48429999993,
+      "topics": {
+        "/robot/state": 4844,
+        "/robot/command": 4844
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j6/0003.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 566506,
+      "sha256": "3f3e2e7477a751736d294d7d1bdeb525fffbd0d569ba2200edff1b441f8fa9da",
+      "start_log_ns": 1796648983906374413,
+      "end_log_ns": 1796649032344374692,
+      "duration_ns": 48438000279,
+      "topics": {
+        "/robot/state": 4845,
+        "/robot/command": 4845
+      }
+    },
+    {
+      "path": "actuator-sysid-chirp-right-j7/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 556805,
+      "sha256": "e455cf5128ad7a109f09ec170b3cb9344d9d092fca983967b1b40b9a6412e139",
+      "start_log_ns": 1796649362094374730,
+      "end_log_ns": 1796649410474374374,
+      "duration_ns": 48379999644,
+      "topics": {
+        "/robot/state": 4839,
+        "/robot/command": 4839
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j1/0002.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 377541,
+      "sha256": "65931b1c73d604f14f0b3656f64e2cc661b8983acd55085d21c8bbd4aed991c4",
+      "start_log_ns": 1796649817116375251,
+      "end_log_ns": 1796649844012374393,
+      "duration_ns": 26895999142,
+      "topics": {
+        "/robot/state": 2691,
+        "/robot/command": 2691
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j2/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 380307,
+      "sha256": "3a49333ed17495100b925ab3112d87919d470c6b899d58952c7a3e5cf5759fbc",
+      "start_log_ns": 1796649844164374441,
+      "end_log_ns": 1796649871054374371,
+      "duration_ns": 26889999930,
+      "topics": {
+        "/robot/state": 2690,
+        "/robot/command": 2690
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j3/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 368677,
+      "sha256": "cdbfa778c6ecd45f90eea5c6f3a46544ec96aadacce77b0105f7a709df1037b0",
+      "start_log_ns": 1796649871188374466,
+      "end_log_ns": 1796649897984374442,
+      "duration_ns": 26795999976,
+      "topics": {
+        "/robot/state": 2681,
+        "/robot/command": 2681
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j4/0001.mcap",
+      "split": "held_out",
+      "robot_only": true,
+      "size_bytes": 387485,
+      "sha256": "2ed7e1ebfd6a0b27ae8d3229d168cdd703e73643550eceb4e25e5b92ded04055",
+      "start_log_ns": 1796648710182374403,
+      "end_log_ns": 1796648737418375586,
+      "duration_ns": 27236001183,
+      "topics": {
+        "/robot/state": 2725,
+        "/robot/command": 2725
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j5/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 376216,
+      "sha256": "d63d87e53e8f2bb9020f6336b622ff9d25493a2a1a8d3e79e5613867bec31cd6",
+      "start_log_ns": 1796648737546374462,
+      "end_log_ns": 1796648764940374718,
+      "duration_ns": 27394000256,
+      "topics": {
+        "/robot/state": 2741,
+        "/robot/command": 2741
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j6/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 384096,
+      "sha256": "11ce2b7cec50e404572d4b29037753f0fce5ded5ad5a9c11311655bb7c2f31b4",
+      "start_log_ns": 1796648765070375314,
+      "end_log_ns": 1796648792338374678,
+      "duration_ns": 27267999364,
+      "topics": {
+        "/robot/state": 2728,
+        "/robot/command": 2728
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-left-j7/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 374561,
+      "sha256": "eaac7c221c9c8e96d8b342df98c5460665196a11b13390968c888eadeead1ea6",
+      "start_log_ns": 1796648792470374380,
+      "end_log_ns": 1796648819700375426,
+      "duration_ns": 27230001046,
+      "topics": {
+        "/robot/state": 2725,
+        "/robot/command": 2725
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j1/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 350600,
+      "sha256": "a960cf561fd591be9d049103aac942edd874ea162687374f0d915238b296d6fe",
+      "start_log_ns": 1796649465940374499,
+      "end_log_ns": 1796649490926376392,
+      "duration_ns": 24986001893,
+      "topics": {
+        "/robot/state": 2500,
+        "/robot/command": 2500
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j2/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 349979,
+      "sha256": "400001b84805f342130a029f39f6ba59f6d4d3b99d7ebf21641559b36f9a334d",
+      "start_log_ns": 1796649491050375679,
+      "end_log_ns": 1796649516062375847,
+      "duration_ns": 25012000168,
+      "topics": {
+        "/robot/state": 2503,
+        "/robot/command": 2503
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j3/0001.mcap",
+      "split": "held_out",
+      "robot_only": true,
+      "size_bytes": 340417,
+      "sha256": "553d40b8149eeacf4fa2ba442910eef5ffc33a86eec6d685dbe979b451fb3d1c",
+      "start_log_ns": 1796649516202376111,
+      "end_log_ns": 1796649541236375411,
+      "duration_ns": 25033999300,
+      "topics": {
+        "/robot/state": 2505,
+        "/robot/command": 2505
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j4/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 382138,
+      "sha256": "e3a88df56419443da5e07589b04318e6f123e44d18c731300f293cc48527efd4",
+      "start_log_ns": 1796648819838374423,
+      "end_log_ns": 1796648847176375565,
+      "duration_ns": 27338001142,
+      "topics": {
+        "/robot/state": 2735,
+        "/robot/command": 2735
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j5/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 366332,
+      "sha256": "c56e9422aad06f3f28b02d97fa155c452fbf2e1123277c40531bf4d7afbc77f4",
+      "start_log_ns": 1796648847310374527,
+      "end_log_ns": 1796648874640374800,
+      "duration_ns": 27330000273,
+      "topics": {
+        "/robot/state": 2734,
+        "/robot/command": 2734
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j6/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 1060462,
+      "sha256": "19e9199feb8613c362e5357f16cab4fdf7d6a83cc45aaa57b02edf294e4f52bd",
+      "start_log_ns": 1796648596834374351,
+      "end_log_ns": 1796648677644374488,
+      "duration_ns": 80810000137,
+      "topics": {
+        "/robot/state": 8082,
+        "/robot/command": 8082
+      }
+    },
+    {
+      "path": "actuator-sysid-friction-right-j7/0001.mcap",
+      "split": "train",
+      "robot_only": true,
+      "size_bytes": 365043,
+      "sha256": "3199ed7f648e5fe5409b39af65d6f58e5ee86707be8b87c8c349b98d82371690",
+      "start_log_ns": 1796648874784374438,
+      "end_log_ns": 1796648902080376344,
+      "duration_ns": 27296001906,
+      "topics": {
+        "/robot/state": 2731,
+        "/robot/command": 2731
+      }
+    },
+    {
+      "path": "actuator-sysid-tones-right-j1/0001.mcap",
+      "split": "held_out",
+      "robot_only": true,
+      "size_bytes": 132944,
+      "sha256": "9bb5625401a8321155dc01873af477788a6498166db5b0d031fbd96898fff13f",
+      "start_log_ns": 1796650136642374553,
+      "end_log_ns": 1796650144452375322,
+      "duration_ns": 7810000769,
+      "topics": {
+        "/robot/state": 782,
+        "/robot/command": 782
+      }
+    },
+    {
+      "path": "actuator-sysid-tones-right-j4/0001.mcap",
+      "split": "held_out",
+      "robot_only": true,
+      "size_bytes": 359225,
+      "sha256": "c53f3c24db2435e1cd9f07acdccd885bb64523d265630ccd57775c87b233c9b5",
+      "start_log_ns": 1796650078360375934,
+      "end_log_ns": 1796650105288374566,
+      "duration_ns": 26927998632,
+      "topics": {
+        "/robot/state": 2694,
+        "/robot/command": 2694
+      }
+    },
+    {
+      "path": "actuator-sysid-tones-right-j6/0001.mcap",
+      "split": "held_out",
+      "robot_only": true,
+      "size_bytes": 328825,
+      "sha256": "5a73a5bf09efe4f23c8ffc8723162b322d18229744c8cf62a5e429dce54060b5",
+      "start_log_ns": 1796650105428375115,
+      "end_log_ns": 1796650132456375127,
+      "duration_ns": 27028000012,
+      "topics": {
+        "/robot/state": 2704,
+        "/robot/command": 2704
+      }
+    },
+    {
+      "path": "human-bottle-unscrew/0001.mcap",
+      "split": "bottle",
+      "robot_only": false,
+      "size_bytes": 395756332,
+      "sha256": "ea49de3dae0684f03746f7b70516280008e543b5d5eac32ec8580b45cdd75ccc",
+      "start_log_ns": 1796893004289753691,
+      "end_log_ns": 1796893040215050534,
+      "duration_ns": 35925296843,
+      "topics": {
+        "/robot_description": 1,
+        "/camera/waist_cam/image": 2135,
+        "/camera/waist_cam/stamps": 2135,
+        "/camera/right_wrist_cam/image": 2153,
+        "/camera/right_wrist_cam/stamps": 2153,
+        "/camera/chest_cam/image": 2153,
+        "/camera/chest_cam/stamps": 2153,
+        "/camera/left_wrist_cam/image": 2153,
+        "/camera/left_wrist_cam/stamps": 2153,
+        "/controller/ee_pose/command": 3230,
+        "/events": 2758,
+        "/quest/input": 2582,
+        "/robot/state": 3589,
+        "/robot/joint_states": 3589,
+        "/robot/tcp": 6731,
+        "/robot/command": 3589,
+        "/robot/timing": 3589,
+        "/controller/ee_pose/trace": 3589
+      }
+    },
+    {
+      "path": "human-bottle-unscrew/0002.mcap",
+      "split": "bottle",
+      "robot_only": false,
+      "size_bytes": 695573074,
+      "sha256": "4f1fad273fa5a6da66aea3193cdc88d2196b25c3af3e05be6149459b9f997fff",
+      "start_log_ns": 1796893066222720006,
+      "end_log_ns": 1796893129236896771,
+      "duration_ns": 63014176765,
+      "topics": {
+        "/robot_description": 1,
+        "/camera/chest_cam/image": 3777,
+        "/camera/chest_cam/stamps": 3777,
+        "/camera/right_wrist_cam/image": 3778,
+        "/camera/right_wrist_cam/stamps": 3778,
+        "/camera/waist_cam/image": 3748,
+        "/camera/waist_cam/stamps": 3748,
+        "/camera/left_wrist_cam/image": 3778,
+        "/camera/left_wrist_cam/stamps": 3778,
+        "/controller/ee_pose/command": 5668,
+        "/events": 4744,
+        "/quest/input": 4533,
+        "/robot/state": 6298,
+        "/robot/joint_states": 6298,
+        "/robot/tcp": 11868,
+        "/robot/command": 6298,
+        "/robot/timing": 6298,
+        "/controller/ee_pose/trace": 6298
+      }
+    },
+    {
+      "path": "human-bottle-unscrew/0003.mcap",
+      "split": "bottle",
+      "robot_only": false,
+      "size_bytes": 520906752,
+      "sha256": "efad9db5a02367865837b6b947d45d4526c8c862483e20865b32903b6bd81beb",
+      "start_log_ns": 1796893167207728902,
+      "end_log_ns": 1796893213025798445,
+      "duration_ns": 45818069543,
+      "topics": {
+        "/robot_description": 1,
+        "/camera/waist_cam/image": 2726,
+        "/camera/waist_cam/stamps": 2726,
+        "/camera/right_wrist_cam/image": 2746,
+        "/camera/right_wrist_cam/stamps": 2746,
+        "/camera/chest_cam/image": 2747,
+        "/camera/chest_cam/stamps": 2747,
+        "/camera/left_wrist_cam/image": 2746,
+        "/camera/left_wrist_cam/stamps": 2746,
+        "/controller/ee_pose/command": 4121,
+        "/events": 3326,
+        "/robot/state": 4578,
+        "/robot/joint_states": 4578,
+        "/robot/tcp": 8567,
+        "/robot/command": 4578,
+        "/robot/timing": 4578,
+        "/controller/ee_pose/trace": 4578,
+        "/quest/input": 3295
+      }
+    },
+    {
+      "path": "human-bottle-unscrew/0004.mcap",
+      "split": "bottle",
+      "robot_only": false,
+      "size_bytes": 464183195,
+      "sha256": "e30553ed39500ca10b85a3a3dfbfb38868a98d3c88898e4e6de0330627e393e9",
+      "start_log_ns": 1796893231748062746,
+      "end_log_ns": 1796893272671181289,
+      "duration_ns": 40923118543,
+      "topics": {
+        "/robot_description": 1,
+        "/camera/chest_cam/image": 2453,
+        "/camera/chest_cam/stamps": 2453,
+        "/camera/waist_cam/image": 2441,
+        "/camera/waist_cam/stamps": 2441,
+        "/camera/right_wrist_cam/image": 2453,
+        "/camera/right_wrist_cam/stamps": 2453,
+        "/controller/ee_pose/command": 3681,
+        "/events": 2881,
+        "/camera/left_wrist_cam/image": 2453,
+        "/camera/left_wrist_cam/stamps": 2453,
+        "/quest/input": 2943,
+        "/robot/state": 4089,
+        "/robot/joint_states": 4089,
+        "/robot/tcp": 7652,
+        "/robot/command": 4089,
+        "/robot/timing": 4089,
+        "/controller/ee_pose/trace": 4089
+      }
+    },
+    {
+      "path": "live-teleop/0005.mcap",
+      "split": "teleop",
+      "robot_only": false,
+      "size_bytes": 208128427,
+      "sha256": "493c4765b0d74bf6bdb677379c5b024ca7d6960f5d4bcd86e83a14b669444c73",
+      "start_log_ns": 1796921126371984337,
+      "end_log_ns": 1796921145000439246,
+      "duration_ns": 18628454909,
+      "topics": {
+        "/robot_description": 1,
+        "/camera/left_wrist_cam/image": 1116,
+        "/camera/left_wrist_cam/stamps": 1116,
+        "/camera/right_wrist_cam/image": 1116,
+        "/camera/right_wrist_cam/stamps": 1116,
+        "/camera/chest_cam/image": 1116,
+        "/camera/chest_cam/stamps": 1116,
+        "/camera/waist_cam/image": 1086,
+        "/camera/waist_cam/stamps": 1086,
+        "/controller/ee_pose/command": 1465,
+        "/events": 873,
+        "/quest/input": 1337,
+        "/robot/state": 1859,
+        "/robot/joint_states": 1859,
+        "/robot/tcp": 3181,
+        "/robot/command": 1859,
+        "/robot/timing": 1859,
+        "/controller/joint/trace": 230,
+        "/controller/joint/command": 64,
+        "/controller/ee_pose/trace": 1629
+      }
+    },
+    {
+      "path": "live-teleop/0017.mcap",
+      "split": "teleop",
+      "robot_only": false,
+      "size_bytes": 44711549,
+      "sha256": "938e694c25cd1644cc91e9056929d472de0279ba13ca2186922807c693ca64c4",
+      "start_log_ns": 1796921552142152165,
+      "end_log_ns": 1796921556060276506,
+      "duration_ns": 3918124341,
+      "topics": {
+        "/robot_description": 1,
+        "/camera/waist_cam/image": 225,
+        "/camera/waist_cam/stamps": 225,
+        "/camera/chest_cam/image": 235,
+        "/camera/chest_cam/stamps": 235,
+        "/camera/right_wrist_cam/image": 234,
+        "/camera/right_wrist_cam/stamps": 234,
+        "/camera/left_wrist_cam/image": 234,
+        "/camera/left_wrist_cam/stamps": 234,
+        "/controller/ee_pose/command": 350,
+        "/events": 6,
+        "/robot/state": 388,
+        "/robot/joint_states": 388,
+        "/robot/tcp": 388,
+        "/robot/command": 388,
+        "/robot/timing": 388,
+        "/controller/ee_pose/trace": 388,
+        "/quest/input": 277
+      }
+    },
+    {
+      "path": "live-teleop/0021.mcap",
+      "split": "teleop",
+      "robot_only": false,
+      "size_bytes": 95351182,
+      "sha256": "fd53851d862ea83bba40d8fa5db24ca49bdf86e6f7232de7811550d227e7eda4",
+      "start_log_ns": 1796921639120923360,
+      "end_log_ns": 1796921647959680738,
+      "duration_ns": 8838757378,
+      "topics": {
+        "/robot_description": 1,
+        "/camera/waist_cam/image": 506,
+        "/camera/waist_cam/stamps": 506,
+        "/camera/chest_cam/image": 530,
+        "/camera/chest_cam/stamps": 530,
+        "/camera/left_wrist_cam/image": 530,
+        "/camera/left_wrist_cam/stamps": 530,
+        "/camera/right_wrist_cam/image": 530,
+        "/camera/right_wrist_cam/stamps": 530,
+        "/controller/ee_pose/command": 792,
+        "/events": 394,
+        "/robot/state": 880,
+        "/robot/joint_states": 880,
+        "/robot/tcp": 1572,
+        "/robot/command": 880,
+        "/robot/timing": 880,
+        "/controller/ee_pose/trace": 880,
+        "/quest/input": 632
+      }
+    }
+  ]
+}
