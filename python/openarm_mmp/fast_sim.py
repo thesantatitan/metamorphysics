@@ -8,7 +8,8 @@ import numpy as np
 STAGE_0, STAGE_1, STAGE_2 = range(3)
 IMPLICIT_PD, MIT = range(2)
 FIELDS = ("q qd filtered_qd qdd fk target target_qd kp kd effort tau "
-          "bottle_pose cap_pose bottle_vel cap_vel thread forces params diagnostics contact_normals").split()
+          "bottle_pose cap_pose bottle_vel cap_vel thread forces params diagnostics contact_normals "
+          "step_pad_vectors").split()
 PARAMETERS = ("breakaway", "running", "seal_angle", "damping", "thread_mu",
               "pad_mu", "table_mu", "cap_mass", "table_z", "gravity")
 
@@ -42,7 +43,9 @@ class FastSim:
     Body poses are COM xyz + xyzw, velocities world linear then angular.
     Thread is [relative angle, relative rate, detached]. In engaged states,
     angle and bottle pose determine the cap pose. Set both bodies' velocities
-    consistently when initializing a moving screw.
+    consistently when initializing a moving screw. step_pad_vectors gives
+    the last tick's mean touching normal forces (xyz N for each left/cap
+    finger then each right/body finger). forces remains the last substep.
     """
 
     def __init__(self, num_envs, dt=0.001, stage=STAGE_2, mode=IMPLICIT_PD, lib_path=None):
@@ -52,6 +55,9 @@ class FastSim:
         self.mode, self.num_envs, self.dt = mode, num_envs, dt
         self._lib = _library(lib_path)
         self.widths = {k: self._lib.openarm_width(k.encode()) for k in FIELDS}
+        # Pre-instrumentation libraries can still replay baseline tapes.
+        if not self.widths["step_pad_vectors"]:
+            del self.widths["step_pad_vectors"]
         self._handle = self._lib.openarm_create(num_envs, dt)
         if not self._handle:
             raise RuntimeError("CUDA simulator initialization failed")
@@ -73,7 +79,7 @@ class FastSim:
 
     def device_ptrs(self):
         """Borrowed addresses. Order all access on stream or use CUDA events."""
-        return {**{k: self._lib.openarm_ptr(self.handle, k.encode()) for k in FIELDS},
+        return {**{k: self._lib.openarm_ptr(self.handle, k.encode()) for k in self.widths},
                 "stream": self.stream}
 
     def reset(self):
@@ -84,7 +90,7 @@ class FastSim:
 
     def get_state(self, fields=None):
         result = {}
-        for k in FIELDS if fields is None else fields:
+        for k in self.widths if fields is None else fields:
             a = np.empty((self.num_envs, self.widths[k]), dtype=np.float32)
             _check(self._lib.openarm_copy(self.handle, k.encode(), a.ctypes.data, 0))
             result[k] = a

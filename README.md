@@ -52,12 +52,15 @@ For individual runs, use the same GPU mutex. All commands below run on `popdesk`
 gpu_locked() { flock -w 300 /tmp/mmp_gpu_bench.lock "$@"; }
 gpu_locked env MMP_BENCH=1 python -m pytest -q -s tests/test_task1_stock_env.py -k throughput
 gpu_locked build/src/sim/bench_openarm 10 7
+gpu_locked python -m openarm_mmp.loaded_parity --output build/loaded_parity
 gpu_locked python -m openarm_mmp.train_ppo benchmark --worlds 4096 --iterations 31
 gpu_locked python -m openarm_mmp.train_ppo benchmark --worlds 16384 --iterations 31
 gpu_locked python scripts/benchmark_visual.py --output build/visual.json
 gpu_locked python scripts/verify_visual.py --output build/visual_check
 gpu_locked env OPENARM_INTEGRATED=1 python -m pytest -q -s tests/test_integrated_e2e.py
 ```
+
+The [loaded-contact report](docs/fastsim_vs_bullet4_loaded_parity.md) explains the matched Stock and Stage 2 trajectories, force measurements, baseline build and remaining discrepancies.
 
 ## Train and evaluate
 

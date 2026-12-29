@@ -6,7 +6,8 @@ constexpr float lead = model::pitch_m * model::starts / (2 * pi), release = 2 * 
 constexpr float rb = model::outer_radius_m, rc = model::cap_radius_m;
 constexpr float hb = model::glass_height_m * .5, hc = model::cap_height_m * .5;
 constexpr float seat = model::closed_height_m - hc - hb;
-constexpr float shoulder = seat - hc, neck = model::neck_major_diameter_m * .5;
+// Match Stock's unverified_placeholder 2 mm step below the seated skirt.
+constexpr float shoulder = seat - hc - .002f, neck = model::neck_major_diameter_m * .5;
 struct Body {
     V x, v, w, z;
     Q q;
@@ -133,12 +134,19 @@ struct Contact {
     // Incremental impulses, compliance on the normal and projection onto a
     // circular Coulomb disk. Positive gaps permit just enough closing speed.
     D V solve(V vel, float spin, float kn, float kt, float ku, float kw, float mu, float h, int stage,
-              float &torque) {
+              float &torque, bool pad = false) {
         float softness = stage == 2 ? .003f : .025f;
-        float bias = gap >= 0 ? gap / h : fmaxf(-.6f, gap * (stage == 0 ? .12f : .22f) / h);
+        // Bound separation from deep pad overlap to avoid ejecting light
+        // fingers under compression. Numerical values: unverified_placeholder.
+        float maxPush = pad ? .12f : .6f;
+        float bias = gap >= 0 ? gap / h : fmaxf(-maxPush, gap * (stage == 0 ? .12f : .22f) / h);
         float next =
             fmaxf(0.f, normal - (dot(n, vel) + bias + softness * kn * normal) / (kn * (1 + softness)));
-        float a = tx - dot(t, vel) / kt, b = ty - dot(u, vel) / ku;
+        // Finite pad shear compliance (unverified_placeholder). Regularize
+        // the accumulated tangent impulse, retaining the same Coulomb disk.
+        float shear = pad ? .020f : 0.f;
+        float a = (tx - dot(t, vel) / kt) / (1.f + shear);
+        float b = (ty - dot(u, vel) / ku) / (1.f + shear);
         float scale = fminf(1.f, mu * next * rsqrtf(fmaxf(1e-30f, a * a + b * b)));
         a *= scale;
         b *= scale;
@@ -189,12 +197,24 @@ struct Rim {
     }
     // Symmetric starting guess for a level four-point manifold. PGS can
     // remove all of this impulse (e.g. when lifting, sliding or tipping).
-    D bool seed(Body &b, float weightImpulse) {
-        if (count != 4 || b.z.z < .999999f || fabsf(b.v.z) > .03f)
+    D bool seed(Body &b, float mass, float h, float gravityDelta, int stage) {
+        if (count != 4 || b.z.z < .999999f)
             return false;
-        UNROLL for (int j = 0; j < 4; j++) if (fabsf(rows[j].gap) > 1e-5f) return false;
+        float supportImpulse = mass * gravityDelta;
+        if (stage == STAGE_2 && b.v.z < -.03f) {
+            // A level impact needs a symmetric stopping impulse, not just
+            // support against gravity. Leave the speculative closing speed.
+            float gap = rows[0].gap;
+            UNROLL for (int j = 1; j < 4; j++) if (fabsf(rows[j].gap - gap) > 1e-5f)
+                return false;
+            supportImpulse = mass * fmaxf(0.f, -b.v.z - fmaxf(0.f, gap) / h);
+        } else {
+            if (fabsf(b.v.z) > .03f)
+                return false;
+            UNROLL for (int j = 0; j < 4; j++) if (fabsf(rows[j].gap) > 1e-5f) return false;
+        }
         UNROLL for (int j = 0; j < 4; j++) {
-            rows[j].normal = .25f * weightImpulse;
+            rows[j].normal = .25f * supportImpulse;
             b.push(rows[j].r, Z * rows[j].normal, {});
         }
         return true;
