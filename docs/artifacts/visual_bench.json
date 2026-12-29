@@ -1,0 +1,64 @@
+{
+  "iterations": 240,
+  "samples": 4,
+  "profile_sha256": "b6bfab455e1f0e4d694162c3c6ee6cd10e947541ca5291eacc3d8e3e7db2b510",
+  "320x240": {
+    "fitted": {
+      "face_pixels": 384,
+      "rgb": {
+        "quartets_s": 580.9725870788161,
+        "median_ms": 1.695394515991211,
+        "p95_ms": 1.7196207074448462
+      },
+      "rgb_depth_seg": {
+        "quartets_s": 203.46003980243984,
+        "median_ms": 4.857196006923914,
+        "p95_ms": 5.103173805400729
+      }
+    },
+    "geometric": {
+      "face_pixels": 384,
+      "rgb": {
+        "quartets_s": 164.8768913564022,
+        "median_ms": 6.03439356200397,
+        "p95_ms": 6.146533461287618
+      },
+      "rgb_depth_seg": {
+        "quartets_s": 92.68867917651978,
+        "median_ms": 10.533629916608334,
+        "p95_ms": 12.138607399538158
+      }
+    }
+  },
+  "renderer": "NVIDIA RTX A6000/PCIe/SSE2",
+  "version": "3.3.0 NVIDIA 545.23.08",
+  "backend": "EGL",
+  "640x480": {
+    "fitted": {
+      "face_pixels": 768,
+      "rgb": {
+        "quartets_s": 247.09129550185617,
+        "median_ms": 3.9985973853617907,
+        "p95_ms": 4.37209028750658
+      },
+      "rgb_depth_seg": {
+        "quartets_s": 58.11512648597576,
+        "median_ms": 16.969443997368217,
+        "p95_ms": 18.905054638162255
+      }
+    },
+    "geometric": {
+      "face_pixels": 768,
+      "rgb": {
+        "quartets_s": 55.139060758041346,
+        "median_ms": 17.520038411021233,
+        "p95_ms": 22.080792766064405
+      },
+      "rgb_depth_seg": {
+        "quartets_s": 35.76723843328093,
+        "median_ms": 27.645859867334366,
+        "p95_ms": 29.283436154946685
+      }
+    }
+  }
+}
