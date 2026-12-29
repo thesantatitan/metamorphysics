@@ -24,7 +24,7 @@ enum Parameter {
     X(qd, 18) X(filtered_qd, 18) X(qdd, 18) X(fk, 126) X(target, 16) X(target_qd, 16) X(kp, 16)        \
         X(kd, 16) X(effort, 16) X(tau, 16) X(bottle_pose, 7) X(cap_pose, 7) X(bottle_vel, 6)           \
             X(cap_vel, 6) X(thread, 3) X(forces, 8) X(params, 10) X(diagnostics, 6)                    \
-                X(contact_normals, 24)
+                X(contact_normals, 24) X(step_pad_vectors, 12)
 struct Buffers {
     // Nonzero only for a launch with raw MCAP motor commands (including gravity).
     float wire_jaw_m_per_rad{};

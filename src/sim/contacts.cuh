@@ -102,7 +102,8 @@ struct Pads {
             row.sweep(arm, row.object == 1 ? c : b, h, stage, p[row.object == 2 ? TABLE_MU : PAD_MU]);
         }
     }
-    D void report(float *forces, float *normals, float *diag, float h) const {
+    D void report(float *forces, float *normals, float *diag, float h, float *mean,
+                  int target, const Body &glass, float dt) const {
         for (int i = 0; i < count; i++) {
             const auto &r = rows[i];
             float force = r.a.normal / h;
@@ -111,6 +112,12 @@ struct Pads {
                 forces[k] = force;
                 if (force > 0)
                     store(normals + 3 * k, r.a.n);
+                // Stock scores touching points only, excluding neck contacts.
+                if (mean && r.object == target && r.a.gap <= .0001f &&
+                    (target == 1 || dot(r.a.r, glass.z) <= .028f)) {
+                    float *out = mean + 3 * (r.finger - 7);
+                    store(out, load(out) + r.a.n * (r.a.normal / dt));
+                }
             }
             diag[0] = fmaxf(diag[0], -r.a.gap);
             diag[1] = fmaxf(diag[1], force);

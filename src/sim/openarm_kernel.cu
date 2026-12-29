@@ -92,6 +92,8 @@ __global__ void advanceKernel(Buffers data, int n, float dt, int stage, int mode
     float *diag = w.diagnostics;
     for (int j = 0; j < 6; j++)
         diag[j] = 0;
+    for (int j = 0; j < 12; j++)
+        w.step_pad_vectors[j] = 0;
     for (int tick = 0; tick < steps; tick++) {
         for (int sub = 0; sub < subs; sub++) {
             if (!screw.detached)
@@ -132,7 +134,9 @@ __global__ void advanceKernel(Buffers data, int n, float dt, int stage, int mode
             for (int j = 0; j < 24; j++)
                 w.contact_normals[j] = 0;
             for (int side = 0; side < 2; side++) {
-                pads[side].report(w.forces + 4 * side, w.contact_normals + 12 * side, diag, h);
+                float *mean = tick + 1 == steps ? w.step_pad_vectors + 6 * side : nullptr;
+                pads[side].report(w.forces + 4 * side, w.contact_normals + 12 * side, diag, h,
+                                  mean, 1 - side, b, dt);
                 arms[side].integrate(side, h);
             }
             diag[0] = fmaxf(diag[0], fmaxf(glass.depth(), lid.depth()));

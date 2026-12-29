@@ -372,6 +372,7 @@ class StockEnv:
         self.penetration = np.zeros(num_envs)
         self.force_stop = np.zeros(num_envs, bool)
         self.loaded = np.zeros((num_envs, 2), bool)
+        self.pad_vectors = np.zeros((num_envs, 4, 3))
 
     def _switch_colliders(self):
         # Preallocated free bodies are completely filtered until release.
@@ -519,6 +520,8 @@ class StockEnv:
             eligible = (separation[row] <= SLOP_M) & ((finger[:, None] >= 2) | (heights <= 0.028))
             load = (impulses[row, :4] * eligible).sum(1) / self.dt
             np.add.at(vectors, (env[row], finger), (1 - 2 * col) * load[:, None] * normal[row])
+        # Retain the measured step-average resultants for trajectory comparisons.
+        self.pad_vectors = vectors
         self.loaded = loaded_grasps(vectors)
 
     def _relative(self):
