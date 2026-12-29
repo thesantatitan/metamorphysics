@@ -1,0 +1,37 @@
+{
+  "reference_product": "DURAN Original GL45 100 mL, 218012458",
+  "geometry": {
+    "provenance": "din_168_1",
+    "source": "user_measurement_20261208",
+    "note": "GL45 product envelope and total mass from SPEC.md and the workcell bottle asset. DIN specifies the thread, not the product dimensions or mass.",
+    "outer_radius_m": 0.028,
+    "glass_height_m": 0.100,
+    "closed_height_m": 0.105,
+    "cap_radius_m": 0.027,
+    "cap_height_m": 0.025,
+    "mass_kg": 0.115
+  },
+  "thread": {
+    "provenance": "din_168_1",
+    "standard": "DIN 168-1:1998-04 Table 1 GL 45",
+    "pitch_m": 0.004,
+    "starts": 1,
+    "neck_major_diameter_m": 0.045,
+    "neck_minor_diameter_m": 0.0423,
+    "cap_major_diameter_m": 0.04515,
+    "cap_minor_diameter_m": 0.04245,
+    "turn_count_source": "user_measurement_20261208",
+    "neck_turns": 3,
+    "release_lift_m": 0.012,
+    "release_angle_rad": 18.84955592153876,
+    "note": "Modeled release assumes all three counted turns engage, with no runout."
+  },
+  "thread_dynamics": {
+    "provenance": "unverified_placeholder",
+    "breakaway_torque_Nm": 0.12,
+    "running_torque_Nm": 0.004,
+    "seal_release_angle_rad": 0.25,
+    "damping_Nm_s_per_rad": 0.002,
+    "thread_friction": 0.20
+  }
+}

@@ -26,6 +26,8 @@ enum Parameter {
             X(cap_vel, 6) X(thread, 3) X(forces, 8) X(params, 10) X(diagnostics, 6)                    \
                 X(contact_normals, 24)
 struct Buffers {
+    // Nonzero only for a launch with raw MCAP motor commands (including gravity).
+    float wire_jaw_m_per_rad{};
 #define FIELD(name, width) float *name;
     OPENARM_FIELDS(FIELD)
 #undef FIELD

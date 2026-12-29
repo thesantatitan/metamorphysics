@@ -76,6 +76,14 @@ extern "C" int openarm_step(void *ptr, int stage, int mode, int steps) {
         return cudaErrorInvalidValue;
     return launch(s->b, s->n, s->dt, stage, mode, steps, s->stream);
 }
+extern "C" int openarm_replay_step(void *ptr, float dt, int steps, float jaw_m_per_rad) {
+    auto s = static_cast<Sim *>(ptr);
+    if (!s || !(dt > 0 && dt <= .01f) || steps < 1 || !isfinite(jaw_m_per_rad) || jaw_m_per_rad == 0)
+        return cudaErrorInvalidValue;
+    auto b = s->b;
+    b.wire_jaw_m_per_rad = jaw_m_per_rad;
+    return launch(b, s->n, dt, STAGE_2, MIT, steps, s->stream);
+}
 extern "C" int openarm_sync(void *ptr) {
     return ptr ? cudaStreamSynchronize(static_cast<Sim *>(ptr)->stream) : cudaErrorInvalidValue;
 }
