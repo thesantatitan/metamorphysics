@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
+from openarm_mmp import reset_bank
 from openarm_mmp.fast_sim import MIT, STAGE_2, FastSim
 from openarm_mmp.reset_bank import (
     DEFAULT_KD,
@@ -202,8 +205,6 @@ def test_fastsim_reload_and_persistence_roundtrip(bank: ResetBank, tmp_path):
 
 
 def test_saved_reset_bank_artifact():
-    from pathlib import Path
-
     artifact = Path(__file__).resolve().parents[1] / "configs/reset_bank.npz"
     if not artifact.is_file():
         pytest.skip("configs/reset_bank.npz not generated")
@@ -215,3 +216,76 @@ def test_saved_reset_bank_artifact():
     assert float(saved.verify_peak_force_n.max()) <= 20.0
     assert (saved.verify_right_loaded == saved.right_holding).all()
     assert (saved.verify_left_loaded == saved.left_holding).all()
+
+
+@pytest.mark.parametrize("substages", [(), ("unknown",), (INIT_SUBSTAGES[0],) * 2])
+def test_invalid_init_substage_selection(substages):
+    with pytest.raises(ValueError, match="init_substages"):
+        ResetBankConfig(init_substages=substages)
+
+
+def test_build_selected_init_substages(monkeypatch):
+    sample = reset_bank._sample_init_candidate
+    sampled_substages = set()
+
+    def track_sample(ik, rng, cfg, substage_id):
+        sampled_substages.add(substage_id)
+        return sample(ik, rng, cfg, substage_id)
+
+    monkeypatch.setattr(reset_bank, "_sample_init_candidate", track_sample)
+    cfg = ResetBankConfig(init_count=17, grasped_count=0, unscrew_count=0, init_substages=INIT_SUBSTAGES[:2])
+    bank = build_reset_bank(cfg, verbose=False)
+    assert sampled_substages == {0, 1}
+    np.testing.assert_array_equal(bank.family_id, 0)
+    np.testing.assert_array_equal(np.bincount(bank.substage_id, minlength=3), [9, 8, 0])
+    assert bank.metadata["generation_stats"]["physics_candidates_tested"]["grasped"] == 0
+    assert bank.metadata["generation_stats"]["physics_candidates_tested"]["unscrew-progress"] == 0
+
+
+def test_saved_init_only_reset_bank_artifact():
+    artifact = Path(__file__).resolve().parents[1] / "configs/reset_bank_init_4096.npz"
+    bank = ResetBank.load(artifact)
+    cfg = ResetBankConfig()
+    assert len(bank) == 4096
+    np.testing.assert_array_equal(bank.family_id, 0)
+    np.testing.assert_array_equal(np.bincount(bank.substage_id, minlength=3), [2048, 2048, 0])
+    assert len(np.unique(bank.bottle_position, axis=0)) == len(bank)
+    assert len(np.unique(bank.arm_joint_and_gripper_positions, axis=0)) == len(bank)
+    # Init states are off the right-arm transport trajectory and retain its NaN sentinel.
+    assert np.isnan(bank.traj_s_right).all()
+    for name, values in vars(bank).items():
+        if isinstance(values, np.ndarray) and name != "traj_s_right":
+            assert np.isfinite(values).all(), name
+
+    assert not bank.right_holding.any()
+    assert not bank.left_holding.any()
+    assert not bank.verify_right_loaded.any()
+    assert not bank.verify_left_loaded.any()
+    np.testing.assert_array_equal(bank.thread[:, 2], 0.0)
+    assert bank.verify_penetration_m.max() <= cfg.max_penetration_m
+    assert bank.verify_peak_force_n.max() <= cfg.max_peak_force_n
+    assert bank.verify_tilt_deg.max() <= cfg.max_init_tilt_deg
+
+    assert np.all((cfg.table_x_min <= bank.bottle_position[:, 0]) & (bank.bottle_position[:, 0] <= cfg.table_x_max))
+    assert np.all((cfg.table_y_min <= bank.bottle_position[:, 1]) & (bank.bottle_position[:, 1] <= cfg.table_y_max))
+    np.testing.assert_allclose(bank.bottle_position[:, 2], TABLE_Z + HB, atol=1e-5)
+    np.testing.assert_allclose(bottle_tilt_deg(bank.bottle_orientation), 0.0, atol=1e-5)
+    np.testing.assert_array_equal(bank.cap_unscrew_progress, 0.0)
+    np.testing.assert_allclose(
+        bank.arm_joint_and_gripper_positions[:, :8],
+        np.broadcast_to(np.r_[HOME_ARM, HOME_FINGER], (len(bank), 8)),
+        atol=1e-5,
+    )
+
+    with FastSim(len(bank), dt=cfg.dt, stage=STAGE_2, mode=MIT) as sim:
+        bank.apply_to_fast_sim(sim, np.arange(len(bank)))
+        for _ in range(cfg.verify_ticks):
+            sim.step()
+            state = sim.get_state(["q", "bottle_pose", "cap_pose", "forces", "diagnostics", "thread"])
+            assert all(np.isfinite(values).all() for values in state.values())
+            assert (state["thread"][:, 2] <= 0.5).all()
+            assert state["diagnostics"][:, 0].max() <= cfg.max_penetration_m
+            assert state["diagnostics"][:, 1].max() <= cfg.max_peak_force_n
+            assert state["forces"].max() <= 0.05
+            assert bottle_tilt_deg(state["bottle_pose"][:, 3:7]).max() <= cfg.max_init_tilt_deg
+        assert np.linalg.norm(state["bottle_pose"][:, :3] - bank.bottle_position, axis=1).max() <= 0.020
