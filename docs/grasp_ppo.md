@@ -44,3 +44,44 @@ width, padded parameter count), two FP32 optimizer scalars, FP64 normalizer coun
 then FP32 parameters, first and second moments, and three observation-width arrays
 from mmp_ppo. Keep config.json and split.json beside the snapshots. Live worlds and
 random streams are omitted. These files are incompatible with the unscrew trainer.
+
+## Replay checkpoints in the web UI
+
+Build the replay binary alongside the trainer:
+
+```bash
+cmake --build build -j6 --target grasp_rollout
+```
+
+The native CLI runs one selected batch of reset rows in parallel. `BANK.bin` is a
+raw sequence of 52-float reset rows (for example, rows extracted from `train.bin`,
+`val.bin` or the reset-bank `.npz`). It loads a GL45 v1 snapshot including the
+observation normalizer, uses deterministic BF16 mean actions, steps Stage 2 FastSim
+with 5 × 2 ms MIT ticks per decision, and records the terminal state before
+autoreset:
+
+```bash
+build/src/rl/grasp_rollout --bank selected.bin --checkpoint run/best.gl45 --out replay.json
+```
+
+Serve the loopback viewer (default `127.0.0.1:8791`). The run directory is read
+only; each rollout pins its own copy of `best.gl45` or `latest.gl45` before running
+so a live training run can keep replacing those files:
+
+```bash
+PYTHONPATH=python python -m openarm_mmp.webapp.grasp_viewer \
+  --run-dir build/gl45-binary-s17 --binary build/src/rl/grasp_rollout --port 8791
+```
+
+Tunnel with `ssh -N -L 127.0.0.1:8791:127.0.0.1:8791 popdesk` and open
+`http://127.0.0.1:8791`. The page runs one random validation approach with
+the best checkpoint on load. Press **Play** to watch it. Pick **Latest** to
+sample the current training run. Choose a split and substage, then enter an
+original reset-bank index or run a random batch of up to 64 episodes.
+
+Select a batch row to replay it from the grip close-up, overview or right wrist.
+Scrub either plot to inspect the same instant in the video. The right pad curves
+show bottle contact at each recorded decision. Peak force tracks the largest
+individual pad contact seen so far. A successful grasp requires 500 ms of
+continuous stable pinch. The result badge reports the terminal outcome even
+when the replay is paused on an earlier frame.
