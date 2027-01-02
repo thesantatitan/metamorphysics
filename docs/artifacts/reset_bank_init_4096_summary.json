@@ -1,0 +1,213 @@
+{
+  "output_path": "configs/reset_bank_init_4096.npz",
+  "size_bytes": 491881,
+  "build_time_s": 21.117,
+  "config": {
+    "init_count": 4096,
+    "grasped_count": 0,
+    "unscrew_count": 0,
+    "seed": 20261230,
+    "table_x_min": 0.3,
+    "table_x_max": 0.42,
+    "table_y_min": -0.15,
+    "table_y_max": -0.01,
+    "unscrew_bottle_pos": [
+      0.315,
+      0.005,
+      0.435
+    ],
+    "nominal_right_grasp_z_local": -0.01,
+    "in_gripper_axial_min": -0.012,
+    "in_gripper_axial_max": 0.012,
+    "in_gripper_depth_min": -0.021,
+    "in_gripper_depth_max": -0.002,
+    "in_gripper_pitch_deg": 6.0,
+    "in_gripper_roll_deg": 2.0,
+    "left_cap_depth_min": -0.018,
+    "left_cap_depth_max": -0.002,
+    "grasped_right_joint_noise_rad": [
+      0.06,
+      0.05,
+      0.06,
+      0.06,
+      0.05,
+      0.04,
+      0.05
+    ],
+    "grasped_left_joint_noise_rad": [
+      0.1,
+      0.08,
+      0.1,
+      0.1,
+      0.08,
+      0.06,
+      0.08
+    ],
+    "unscrew_right_pos_noise_m": [
+      0.022,
+      0.025,
+      0.022
+    ],
+    "unscrew_right_yaw_noise_deg": 12.0,
+    "unscrew_right_tilt_noise_deg": 6.0,
+    "unscrew_progress_min": 0.0,
+    "unscrew_progress_max": 0.995,
+    "unscrew_left_holding_prob": 0.5,
+    "hold_squeeze_offset_m": 0.006,
+    "dt": 0.002,
+    "settle_ticks": 12,
+    "verify_ticks": 20,
+    "max_penetration_m": 0.0015,
+    "max_peak_force_n": 20.0,
+    "max_tilt_deg": 25.0,
+    "max_init_tilt_deg": 1.5,
+    "min_load_force_n": 0.5,
+    "min_arm_clearance_m": 0.032,
+    "min_table_clearance_m": 0.004,
+    "init_substages": [
+      "pre_grasp_approach",
+      "enveloping_closing"
+    ]
+  },
+  "summary": {
+    "total": 4096,
+    "families": {
+      "init": {
+        "count": 4096,
+        "bottle_pos_min_m": [
+          0.30000001192092896,
+          -0.149959996342659,
+          0.3479500114917755
+        ],
+        "bottle_pos_max_m": [
+          0.41997000575065613,
+          -0.009999999776482582,
+          0.3479500114917755
+        ],
+        "bottle_tilt_deg_min_max": [
+          0.0,
+          0.0
+        ],
+        "cap_unscrew_progress_min_max": [
+          0.0,
+          0.0
+        ],
+        "left_finger_mm_min_max": [
+          50.0,
+          50.0
+        ],
+        "right_finger_mm_min_max": [
+          34.0010871887207,
+          49.99847412109375
+        ],
+        "right_holding_fraction": 0.0,
+        "left_holding_fraction": 0.0,
+        "verify_right_loaded_fraction": 0.0,
+        "verify_left_loaded_fraction": 0.0,
+        "verify_max_penetration_mm": 2.9802322387695312e-05,
+        "verify_max_peak_force_n": 0.0,
+        "verify_max_tilt_deg": 0.0,
+        "substages": {
+          "pre_grasp_approach": 2048,
+          "enveloping_closing": 2048,
+          "table_grasped": 0
+        }
+      },
+      "grasped": {
+        "count": 0
+      },
+      "unscrew-progress": {
+        "count": 0
+      }
+    }
+  },
+  "generation_stats": {
+    "geometric_attempts": {
+      "init": 7575,
+      "grasped": 0,
+      "unscrew-progress": 0
+    },
+    "physics_candidates_tested": {
+      "init": 5530,
+      "grasped": 0,
+      "unscrew-progress": 0
+    },
+    "right_transport_waypoints": [
+      [
+        0.080235,
+        0.148766,
+        -0.262769,
+        0.965948,
+        0.064345,
+        0.204464,
+        0.519877
+      ],
+      [
+        0.032924,
+        0.346907,
+        -0.185022,
+        1.368544,
+        0.238518,
+        0.482308,
+        0.198731
+      ],
+      [
+        0.069112,
+        0.353255,
+        -0.29415,
+        1.392521,
+        0.219116,
+        0.622178,
+        0.197928
+      ],
+      [
+        0.142721,
+        0.256574,
+        -0.443917,
+        1.285631,
+        0.103915,
+        0.651842,
+        0.269235
+      ]
+    ],
+    "left_transport_waypoints": [
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.570796,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.065771,
+        -0.227728,
+        0.043312,
+        1.676036,
+        -0.238396,
+        -0.483092,
+        0.030619
+      ],
+      [
+        0.209953,
+        -0.228674,
+        0.1744,
+        1.81689,
+        -0.18043,
+        -0.571557,
+        -0.005127
+      ]
+    ]
+  },
+  "stock_bullet4_audit": {
+    "checked": 8,
+    "per_family": 8,
+    "max_penetration_mm": 0.002777203917503357,
+    "p95_penetration_mm": 0.002777203917503357,
+    "force_stops": 0,
+    "right_loaded_on_holding": 1.0,
+    "left_loaded_on_holding": 1.0
+  },
+  "preview_png": "docs/artifacts/reset_bank_init_4096_preview.png"
+}
