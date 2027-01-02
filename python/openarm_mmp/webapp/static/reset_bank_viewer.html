@@ -1,0 +1,1468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>OpenArm Reset Bank Comparison Viewer</title>
+<style>
+  :root {
+    --bg: #0e1117;
+    --panel: #161b22;
+    --panel-2: #1e2530;
+    --panel-3: #131922;
+    --border: #2a3342;
+    --border-soft: #202632;
+    --text: #e6edf3;
+    --muted: #8b98ad;
+    --accent: #58a6ff;
+    --blue: #58a6ff;
+    --amber: #f0883e;
+    --green: #3fb950;
+    --red: #f85149;
+    --purple: #bc8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+    gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: 0.2px; }
+  button, select, input {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.active { background: #1d324d; border-color: var(--accent); color: #fff; }
+  button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; font-weight: 500; }
+  button.primary:hover:not(:disabled) { background: #388bfd; }
+  select { cursor: pointer; }
+  input[type=range] { padding: 0; accent-color: var(--accent); cursor: pointer; }
+  input[type=number] { width: 72px; text-align: right; cursor: text; }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  .bank-badges {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 8px; padding: 10px 16px 0; max-width: 1900px; margin: 0 auto;
+  }
+  .bank-badge {
+    border: 1px solid var(--border); background: var(--panel); border-radius: 8px;
+    padding: 6px 10px; font-size: 11px; display: flex; flex-direction: column; gap: 2px;
+    min-width: 0;
+  }
+  .bank-badge.bank-a { border-left: 3px solid var(--blue); }
+  .bank-badge.bank-b { border-left: 3px solid var(--amber); }
+  .bb-title { font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .bb-meta { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .bb-sub { color: #a8b3c7; }
+  .bb-path { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+  .dot-a { background: var(--blue); }
+  .dot-b { background: var(--amber); }
+
+  .layout { padding: 10px 16px 16px; max-width: 1900px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  }
+  .bottom-grid {
+    display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(420px, 1fr); gap: 12px;
+  }
+  @media (max-width: 1250px) { .bottom-grid { grid-template-columns: 1fr; } }
+  body.mode-single .bottom-grid { grid-template-columns: 1fr; }
+  body.mode-single .telemetry-grid { grid-template-columns: 1fr; }
+  body.mode-single .panes { grid-template-columns: 1fr; }
+
+  .cam-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .filters label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 5px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sync-label { cursor: pointer; user-select: none; }
+  .match-msg { font-size: 11px; color: var(--muted); min-height: 15px; }
+  .match-msg.ok { color: #7ee787; }
+  .match-msg.warn { color: #f2cc60; }
+
+  .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 900px) { .panes { grid-template-columns: 1fr; } }
+  .pane {
+    display: flex; flex-direction: column; gap: 8px; padding: 10px; min-width: 0;
+    background: var(--panel-3); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .pane.active-pane { border-color: var(--accent); box-shadow: 0 0 0 1px #1f6feb55 inset; }
+  .pane-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pane-title { font-weight: 600; font-size: 13px; }
+  .viewer-wrap {
+    position: relative; background: #000; border-radius: 8px; overflow: hidden;
+    border: 1px solid var(--border); height: clamp(280px, 42vh, 520px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .viewer-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .empty-msg {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 13px; text-align: center; padding: 16px;
+  }
+  .pane-nav, .shared-nav {
+    display: grid; grid-template-columns: auto auto auto 1fr 72px auto auto;
+    gap: 6px; align-items: center;
+  }
+  .pane-nav .counter, .shared-nav .counter { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .rollout-status {
+    font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: #11161f; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rollout-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 10px; background: #131720; border: 1px solid var(--border); border-radius: 8px;
+  }
+  .rollout-bar .status { font-size: 12px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .kbd { font-size: 11px; color: var(--muted); }
+
+  .diff-strip {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 8px 10px; background: #131720; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 12px;
+  }
+  .diff-chip {
+    padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--panel-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; white-space: nowrap;
+  }
+  .diff-chip b { color: #fff; font-weight: 600; }
+  .diff-chip.close { border-color: #2ea043; background: #132d1c; color: #7ee787; }
+  .diff-chip.close b { color: #7ee787; }
+  .diff-chip.ok { border-color: #2ea043; background: #132d1c; color: #7ee787; }
+  .diff-chip.warn { border-color: #9e6a03; background: #2c210b; color: #f2cc60; }
+
+  .telemetry-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .telemetry-col {
+    display: flex; flex-direction: column; gap: 8px; min-width: 0;
+    background: var(--panel-3); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+  }
+  .tele-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tele-title { font-weight: 600; font-size: 12.5px; }
+  .badges { display: flex; gap: 5px; flex-wrap: wrap; }
+  .badge {
+    font-size: 10.5px; padding: 1px 7px; border-radius: 999px; font-weight: 500;
+    border: 1px solid var(--border); background: var(--panel-2); white-space: nowrap;
+  }
+  .badge.ok { border-color: #2ea043; background: #132d1c; color: #7ee787; }
+  .badge.warn { border-color: #9e6a03; background: #2c210b; color: #f2cc60; }
+  .badge.fam0 { border-color: #58a6ff; background: #14263d; color: #79c0ff; }
+  .badge.fam1 { border-color: #bc8cff; background: #251a3d; color: #d2a8ff; }
+  .badge.fam2 { border-color: #3fb950; background: #132d1c; color: #7ee787; }
+  .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px; font-size: 11.5px; }
+  .kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kv { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed #232836; padding-bottom: 2px; padding-bottom: 2px; }
+  .kv span:first-child { color: var(--muted); white-space: nowrap; }
+  .kv span:last-child { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; }
+  .kv span.changed { color: #f2cc60; }
+  .joints-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .joint-col h3 { margin: 0 0 5px; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .jrow { display: grid; grid-template-columns: 28px 1fr 52px; align-items: center; gap: 6px; font-size: 10.5px; margin-bottom: 3px; }
+  .jrow .jval { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .jrow.diff .jval { color: #f2cc60; }
+  .jbar { height: 7px; background: #252b38; border-radius: 4px; position: relative; overflow: hidden; }
+  .jbar .jfill { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; border-radius: 3px; background: var(--accent); }
+
+  .scatter-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .scatter-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+  .scatter-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  canvas#scatter {
+    width: 100%; height: auto; background: #10141b; border: 1px solid var(--border);
+    border-radius: 8px; cursor: crosshair; display: block;
+  }
+  .summary-table-wrap { max-height: 460px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table#summaryTable { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table#summaryTable th {
+    position: sticky; top: 0; background: #1a212c; color: var(--muted); font-weight: 600;
+    text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--border); z-index: 1;
+  }
+  table#summaryTable td { padding: 3px 7px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  table#summaryTable tr:last-child td { border-bottom: none; }
+  table#summaryTable td.metric { color: var(--muted); white-space: nowrap; }
+  table#summaryTable td:not(.metric) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  table#summaryTable td.delta { color: #f2cc60; }
+  table#summaryTable td.delta.muted { color: var(--muted); }
+  table#summaryTable code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .summary-title { font-size: 12px; font-weight: 600; }
+
+  #toast {
+    position: fixed; right: 16px; bottom: 16px; max-width: 460px; display: none;
+    background: #2d1a1a; border: 1px solid var(--red); color: #ffdcd7;
+    border-radius: 8px; padding: 8px 12px; font-size: 12px; z-index: 50;
+  }
+</style>
+</head>
+<body class="mode-compare">
+<header>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <h1>OpenArm Reset Bank Comparison Viewer</h1>
+    <div class="tabs" id="modeToggle">
+      <button id="modeCompare" data-mode="compare">Side-by-Side Compare</button>
+      <button id="modeSingle" data-mode="single">Single Bank</button>
+    </div>
+    <div class="filters" id="bankPickers" style="display:none">
+      <label>Left (Bank A) <select id="leftBankSel"></select></label>
+      <label>Right (Bank B) <select id="rightBankSel"></select></label>
+    </div>
+  </div>
+  <div class="kbd">Keys: ← / → prev/next · R random · Space autoplay · P physics rollout</div>
+</header>
+
+<div class="bank-badges" id="bankBadges"></div>
+
+<div class="layout">
+  <!-- Top: controls + side-by-side live EGL renders + rollout -->
+  <div class="card viewer-card">
+    <div class="cam-bar">
+      <div class="tabs" id="camTabs"></div>
+      <div class="filters">
+        <div class="tabs" id="familyTabs"></div>
+        <label>Substage <select id="substageSel"></select></label>
+        <label>Sort
+          <select id="sortSel">
+            <option value="index">Bank Index</option>
+            <option value="bx">Bottle X</option>
+            <option value="by">Bottle Y</option>
+            <option value="bz">Bottle Z</option>
+            <option value="rjaw">Right Jaw</option>
+            <option value="tilt">Bottle Tilt</option>
+            <option value="pen">Max Pen</option>
+            <option value="force">Peak Force</option>
+            <option value="progress">Unscrew u</option>
+          </select>
+        </label>
+        <label class="sync-label" id="syncLabel"><input type="checkbox" id="syncChk" checked /> Sync panes</label>
+        <button id="matchBtn">Match nearest state</button>
+      </div>
+    </div>
+    <div class="match-msg" id="matchMsg"></div>
+
+    <div class="panes" id="panes">
+      <div class="pane" id="paneA">
+        <div class="pane-head">
+          <span class="pane-title" id="paneTitleA">Bank A</span>
+          <div class="badges" id="paneBadgesA"></div>
+        </div>
+        <div class="viewer-wrap" id="wrapA">
+          <img id="frameA" alt="Bank A rendered reset state" />
+          <div class="empty-msg" id="emptyA">No entries match the active filter for Bank A.</div>
+        </div>
+        <div class="pane-nav" id="navA">
+          <button id="prevA">← Prev</button>
+          <button id="nextA">Next →</button>
+          <button id="randA">Random</button>
+          <input id="sliderA" type="range" min="0" max="0" value="0" />
+          <input id="posA" type="number" min="0" value="0" title="Position in filtered Bank A view" />
+          <button id="playA" class="play-btn">Play</button>
+          <span class="counter" id="counterA">0 / 0</span>
+        </div>
+        <div class="rollout-status" id="rolloutA">Static reset state (t = 0 ms)</div>
+      </div>
+
+      <div class="pane" id="paneB">
+        <div class="pane-head">
+          <span class="pane-title" id="paneTitleB">Bank B</span>
+          <div class="badges" id="paneBadgesB"></div>
+        </div>
+        <div class="viewer-wrap" id="wrapB">
+          <img id="frameB" alt="Bank B rendered reset state" />
+          <div class="empty-msg" id="emptyB">No entries match the active filter for Bank B.</div>
+        </div>
+        <div class="pane-nav" id="navB">
+          <button id="prevB">← Prev</button>
+          <button id="nextB">Next →</button>
+          <button id="randB">Random</button>
+          <input id="sliderB" type="range" min="0" max="0" value="0" />
+          <input id="posB" type="number" min="0" value="0" title="Position in filtered Bank B view" />
+          <button id="playB" class="play-btn">Play</button>
+          <span class="counter" id="counterB">0 / 0</span>
+        </div>
+        <div class="rollout-status" id="rolloutB">Static reset state (t = 0 ms)</div>
+      </div>
+    </div>
+
+    <div class="pane-nav shared-nav" id="sharedNav">
+      <button id="prevBtn">← Prev</button>
+      <button id="nextBtn">Next →</button>
+      <button id="randBtn">Random</button>
+      <input id="slider" type="range" min="0" max="0" value="0" />
+      <input id="posInput" type="number" min="0" value="0" title="Position in current filtered view" />
+      <button id="playBtn" class="play-btn">Play</button>
+      <span class="counter" id="sharedCounter">0 / 0</span>
+    </div>
+
+    <div class="rollout-bar">
+      <button class="primary" id="rolloutABtn">Rollout Left +100ms</button>
+      <button class="primary" id="rolloutBBtn">Rollout Right +100ms</button>
+      <button class="primary" id="rolloutBothBtn">Rollout Both (P)</button>
+      <button id="resetRolloutBtn" disabled>Reset t=0</button>
+      <input id="rolloutSlider" type="range" min="0" max="0" value="0" style="flex:1;min-width:120px" disabled />
+      <span class="status" id="rolloutStatus">Static reset state (t = 0 ms)</span>
+    </div>
+  </div>
+
+  <!-- Bottom: telemetry + delta strip | distribution comparison + summary -->
+  <div class="bottom-grid">
+    <div class="card telemetry-card">
+      <div class="diff-strip" id="diffStrip"><span class="muted">Select a state in both panes to compare.</span></div>
+      <div class="telemetry-grid">
+        <div class="telemetry-col" id="telemetryA"></div>
+        <div class="telemetry-col" id="telemetryB"></div>
+      </div>
+    </div>
+
+    <div class="card side-card">
+      <div class="scatter-head">
+        <div class="scatter-legend" id="scatterLegend"></div>
+        <select id="plotMode">
+          <option value="xy">Bottle X vs Y (Table Top)</option>
+          <option value="xz">Bottle X vs Z (Side)</option>
+          <option value="rjaw">Right Jaw vs Bottle X</option>
+          <option value="verify">Verify Pen vs Peak Force</option>
+          <option value="unscrew">Unscrew u vs Tilt°</option>
+        </select>
+      </div>
+      <canvas id="scatter" width="520" height="280"></canvas>
+      <div class="muted" style="font-size:11px">Click any point to select that state in its pane.</div>
+      <div class="summary-title">Summary comparison</div>
+      <div class="summary-table-wrap">
+        <table id="summaryTable">
+          <thead id="summaryHead"></thead>
+          <tbody id="summaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const CAM_LABELS = {
+  all: "Overview + 4 Cams",
+  overview: "Overview",
+  waist_cam: "Waist",
+  chest_cam: "Chest",
+  left_wrist_cam: "Left Wrist",
+  right_wrist_cam: "Right Wrist",
+};
+const FAM_COLORS = ["#58a6ff", "#bc8cff", "#3fb950"];
+const PLOT_MODES = {
+  xy: { x: "bx", y: "by", xScale: 1000, yScale: 1000, xLabel: "Bottle X (mm)", yLabel: "Bottle Y (mm)", dec: 1 },
+  xz: { x: "bx", y: "bz", xScale: 1000, yScale: 1000, xLabel: "Bottle X (mm)", yLabel: "Bottle Z (mm)", dec: 1 },
+  rjaw: { x: "rjaw_mm", y: "bx", xScale: 1, yScale: 1000, xLabel: "Right Jaw (mm)", yLabel: "Bottle X (mm)", dec: 1 },
+  verify: { x: "pen_mm", y: "force_n", xScale: 1, yScale: 1, xLabel: "Verify Pen (mm)", yLabel: "Peak Force (N)", dec: 2 },
+  unscrew: { x: "progress", y: "tilt", xScale: 1, yScale: 1, xLabel: "Unscrew u", yLabel: "Bottle Tilt (°)", dec: 3 },
+};
+
+let META = null;
+const BANKS = {};
+let lastPlot = null;
+let playTimer = null;
+let toastTimer = null;
+
+const state = {
+  mode: "compare",
+  leftId: null,
+  rightId: null,
+  family: "all",
+  substage: "all",
+  sort: "index",
+  cam: "all",
+  sync: true,
+  activePane: "A",
+  cursorShared: 0,
+  cursors: { A: 0, B: 0 },
+  filtered: { A: [], B: [] },
+  details: { A: null, B: null },
+  rollouts: { A: null, B: null },
+  rolloutFrame: 0,
+  rolloutToken: 0,
+  rolloutBusy: false,
+  reqSeq: { A: 0, B: 0 },
+  playing: false,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function escapeHtml(v) {
+  return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function basename(p) {
+  const s = String(p || "");
+  const i = Math.max(s.lastIndexOf("/"), s.lastIndexOf("\\"));
+  return i >= 0 ? s.slice(i + 1) : s;
+}
+function fmtSigned(v, dec) {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  if (Math.abs(v) < 0.5 * Math.pow(10, -dec)) return (0).toFixed(dec);
+  return (v > 0 ? "+" : "") + v.toFixed(dec);
+}
+function fmtRange(r, dec = 1) {
+  if (!r || r.min === null || r.min === undefined) return "—";
+  return `${r.min.toFixed(dec)} – ${r.max.toFixed(dec)}`;
+}
+function fmtJaw(j, dec = 1) {
+  if (!j || j.min === null || j.min === undefined) return "—";
+  return `${j.min.toFixed(dec)} / ${j.median.toFixed(dec)} / ${j.max.toFixed(dec)}`;
+}
+function fmtPct(f) {
+  if (f === null || f === undefined || !Number.isFinite(f)) return "—";
+  return `${(f * 100).toFixed(1)}%`;
+}
+function fmtNum(v, dec = 2) {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  return v.toFixed(dec);
+}
+function showError(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = "none"; }, 7000);
+}
+async function fetchJSON(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r.json();
+}
+function isCompare() { return state.mode === "compare" && META.banks.length >= 2; }
+function isSynced() { return isCompare() && state.sync; }
+function visiblePanes() { return isCompare() ? ["A", "B"] : ["A"]; }
+function paneBankId(pane) { return pane === "A" ? state.leftId : state.rightId; }
+
+async function ensureBank(id) {
+  if (!id) return null;
+  if (BANKS[id]) return BANKS[id];
+  const meta = META.banks.find((b) => b.id === id);
+  const index = await fetchJSON(`/api/index?bank=${encodeURIComponent(id)}`);
+  const counts = {};
+  for (const f of META.families) counts[f] = 0;
+  for (const f of index.family_id) {
+    const name = META.families[f];
+    if (name) counts[name]++;
+  }
+  BANKS[id] = { meta, index, counts };
+  return BANKS[id];
+}
+
+function paneState(pane) {
+  const bankId = paneBankId(pane);
+  if (!bankId || !BANKS[bankId]) return null;
+  const list = state.filtered[pane] || [];
+  if (!list.length) return null;
+  let pos;
+  if (isSynced()) pos = Math.min(state.cursorShared, list.length - 1);
+  else pos = Math.min(state.cursors[pane], list.length - 1);
+  pos = Math.max(0, pos);
+  return { bankId, bankIdx: list[pos], pos, len: list.length };
+}
+function maxFilteredLen() {
+  let m = 0;
+  for (const p of visiblePanes()) m = Math.max(m, (state.filtered[p] || []).length);
+  return m;
+}
+
+function computeFilteredFor(pane) {
+  const bankId = paneBankId(pane);
+  const bank = BANKS[bankId];
+  if (!bank) return [];
+  const idx = bank.index;
+  const famId = state.family === "all" ? -1 : META.families.indexOf(state.family);
+  const subId = state.substage === "all" ? -1 : Number(state.substage);
+  const list = [];
+  for (let i = 0; i < idx.count; i++) {
+    if (famId >= 0 && idx.family_id[i] !== famId) continue;
+    if (subId >= 0 && idx.substage_id[i] !== subId) continue;
+    list.push(i);
+  }
+  const val = (i) => {
+    switch (state.sort) {
+      case "bx": return idx.bx[i];
+      case "by": return idx.by[i];
+      case "bz": return idx.bz[i];
+      case "rjaw": return idx.rjaw_mm[i];
+      case "tilt": return idx.tilt[i];
+      case "pen": return idx.pen_mm[i];
+      case "force": return idx.force_n[i];
+      case "progress": return idx.progress[i];
+      default: return i;
+    }
+  };
+  list.sort((a, b) => {
+    const d = val(a) - val(b);
+    return d !== 0 ? d : a - b;
+  });
+  return list;
+}
+
+function clearRollout(pane) {
+  if (pane === "both" || pane === null || pane === undefined) {
+    state.rollouts.A = null;
+    state.rollouts.B = null;
+  } else {
+    state.rollouts[pane] = null;
+  }
+  state.rolloutToken++;
+  state.rolloutFrame = 0;
+  const any = visiblePanes().some((p) => state.rollouts[p]);
+  const rs = $("rolloutSlider");
+  if (!any) {
+    rs.disabled = true;
+    rs.max = 0;
+    rs.value = 0;
+    $("resetRolloutBtn").disabled = true;
+  }
+  renderRolloutStatus();
+}
+
+function applyFilter(resetCursor = false) {
+  state.filtered.A = computeFilteredFor("A");
+  state.filtered.B = isCompare() ? computeFilteredFor("B") : [];
+  if (resetCursor) {
+    state.cursorShared = 0;
+    state.cursors.A = 0;
+    state.cursors.B = 0;
+    clearRollout("both");
+  } else {
+    const la = state.filtered.A.length;
+    const lb = state.filtered.B.length;
+    state.cursors.A = la ? Math.min(state.cursors.A, la - 1) : 0;
+    state.cursors.B = lb ? Math.min(state.cursors.B, lb - 1) : 0;
+    const m = Math.max(la, lb);
+    state.cursorShared = m ? Math.min(state.cursorShared, m - 1) : 0;
+  }
+  showSelected();
+}
+
+function renderPaneImage(pane) {
+  const img = $("frame" + pane);
+  const empty = $("empty" + pane);
+  const ps = paneState(pane);
+  if (!ps) {
+    img.style.display = "none";
+    img.removeAttribute("src");
+    img.dataset.url = "";
+    empty.style.display = "flex";
+    return;
+  }
+  img.style.display = "block";
+  empty.style.display = "none";
+  const ro = state.rollouts[pane];
+  let url;
+  if (ro && ro.bankId === ps.bankId && ro.idx === ps.bankIdx) {
+    const f = Math.min(state.rolloutFrame, ro.frames.length - 1);
+    url = `/api/rollout_frame?bank=${encodeURIComponent(ps.bankId)}&idx=${ps.bankIdx}&frame=${f}&cam=${encodeURIComponent(state.cam)}`;
+  } else {
+    url = `/api/render?bank=${encodeURIComponent(ps.bankId)}&idx=${ps.bankIdx}&cam=${encodeURIComponent(state.cam)}`;
+  }
+  if (img.dataset.url !== url) {
+    img.dataset.url = url;
+    img.src = url;
+  }
+}
+function renderPaneImages() {
+  for (const p of visiblePanes()) renderPaneImage(p);
+}
+
+async function refreshPaneDetails(pane) {
+  const ps = paneState(pane);
+  const seq = ++state.reqSeq[pane];
+  if (!ps) {
+    state.details[pane] = null;
+    renderTelemetry(pane);
+    updateDiff();
+    updateControls();
+    return;
+  }
+  try {
+    const detail = await fetchJSON(`/api/state?bank=${encodeURIComponent(ps.bankId)}&idx=${ps.bankIdx}`);
+    if (seq !== state.reqSeq[pane]) return;
+    state.details[pane] = detail;
+  } catch (err) {
+    if (seq !== state.reqSeq[pane]) return;
+    state.details[pane] = null;
+    showError(`State fetch failed: ${err.message}`);
+  }
+  renderTelemetry(pane);
+  updateDiff();
+  updateControls();
+}
+
+function showSelected() {
+  renderPaneImages();
+  renderRolloutStatus();
+  for (const p of visiblePanes()) refreshPaneDetails(p);
+  drawScatter();
+  updateControls();
+}
+
+function stepCursor(delta, pane) {
+  if (isSynced()) {
+    const len = maxFilteredLen();
+    if (!len) return;
+    state.cursorShared = (state.cursorShared + delta + len) % len;
+    clearRollout("both");
+  } else {
+    const target = pane || state.activePane || "A";
+    const list = state.filtered[target] || [];
+    if (!list.length) return;
+    const cur = Math.min(state.cursors[target], list.length - 1);
+    state.cursors[target] = (cur + delta + list.length) % list.length;
+    clearRollout(target);
+  }
+  showSelected();
+}
+
+function randomize(pane) {
+  if (isSynced()) {
+    const len = maxFilteredLen();
+    if (!len) return;
+    state.cursorShared = Math.floor(Math.random() * len);
+    clearRollout("both");
+  } else {
+    const target = pane || state.activePane || "A";
+    const list = state.filtered[target] || [];
+    if (!list.length) return;
+    state.cursors[target] = Math.floor(Math.random() * list.length);
+    clearRollout(target);
+  }
+  showSelected();
+}
+
+function togglePlay() {
+  state.playing = !state.playing;
+  if (state.playing) {
+    playTimer = setInterval(() => {
+      if (isSynced()) stepCursor(1);
+      else stepCursor(1, state.activePane || "A");
+    }, 260);
+  } else if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+  }
+  document.querySelectorAll(".play-btn").forEach((b) => { b.textContent = state.playing ? "Pause" : "Play"; });
+}
+
+function setMatchMsg(text, cls = "") {
+  const el = $("matchMsg");
+  el.textContent = text || "";
+  el.className = "match-msg" + (cls ? " " + cls : "");
+}
+
+async function matchNearest() {
+  if (!isCompare()) return;
+  const a = paneState("A");
+  if (!a) { setMatchMsg("Select a state in Bank A first.", "warn"); return; }
+  const bankB = paneBankId("B");
+  try {
+    const res = await fetchJSON(
+      `/api/nearest?bank_a=${encodeURIComponent(a.bankId)}&idx=${a.bankIdx}` +
+      `&bank_b=${encodeURIComponent(bankB)}&family=${encodeURIComponent(state.family)}` +
+      `&substage=${encodeURIComponent(state.substage)}`
+    );
+    if (!res.found) { setMatchMsg(res.reason || "No matching state in Bank B.", "warn"); return; }
+    const listB = state.filtered.B || [];
+    const pos = listB.indexOf(res.index_b);
+    if (pos < 0) { setMatchMsg("Matched state is outside Bank B's active filter.", "warn"); return; }
+    if (state.sync) {
+      state.cursors.A = state.cursorShared;
+      state.cursors.B = state.cursorShared;
+      state.sync = false;
+      $("syncChk").checked = false;
+    }
+    state.activePane = "B";
+    state.cursors.B = pos;
+    clearRollout("B");
+    setMatchMsg(
+      `Matched Bank B #${res.index_b} (${res.distance_mm.toFixed(1)} mm away` +
+      `${res.same_substage ? ", same substage" : ", nearest substage"})`, "ok"
+    );
+    showSelected();
+  } catch (err) {
+    setMatchMsg(`Match failed: ${err.message}`, "warn");
+  }
+}
+
+function renderRolloutStatus() {
+  for (const pane of ["A", "B"]) {
+    const el = $("rollout" + pane);
+    const ro = state.rollouts[pane];
+    const ps = paneState(pane);
+    if (!ro || !ps || ro.bankId !== ps.bankId || ro.idx !== ps.bankIdx) {
+      el.textContent = "Static reset state (t = 0 ms)";
+      continue;
+    }
+    const f = ro.frames[Math.min(state.rolloutFrame, ro.frames.length - 1)];
+    el.textContent =
+      `t=${f.t_ms}ms | tilt=${f.tilt_deg.toFixed(2)}° | pen=${f.pen_mm.toFixed(3)}mm | ` +
+      `R_glass=[${f.r_glass[0].toFixed(1)},${f.r_glass[1].toFixed(1)}]N | ` +
+      `L_cap=[${f.l_cap[0].toFixed(1)},${f.l_cap[1].toFixed(1)}]N | angle=${f.angle_rad.toFixed(3)}rad`;
+  }
+  const gs = $("rolloutStatus");
+  const active = visiblePanes().filter((p) => state.rollouts[p]);
+  if (!active.length) {
+    gs.textContent = "Static reset state (t = 0 ms)";
+    return;
+  }
+  const ro = state.rollouts[active[0]];
+  const maxFrame = Math.max(...active.map((p) => state.rollouts[p].frames.length - 1));
+  const f = ro.frames[Math.min(state.rolloutFrame, ro.frames.length - 1)];
+  gs.textContent =
+    `FastSim Stage 2 MIT +100 ms · frame ${Math.min(state.rolloutFrame, maxFrame) + 1}/${maxFrame + 1}` +
+    ` (t = ${f.t_ms} ms)`;
+}
+
+async function runRolloutFor(panes) {
+  const targets = panes.filter((p) => paneState(p));
+  if (!targets.length || state.rolloutBusy) return;
+  state.rolloutBusy = true;
+  updateControls();
+  const token = ++state.rolloutToken;
+  try {
+    for (const pane of targets) {
+      const ps = paneState(pane);
+      if (!ps) continue;
+      $("rollout" + pane).textContent = "Running FastSim Stage 2 MIT (100 ms)...";
+      const res = await fetchJSON(
+        `/api/rollout?bank=${encodeURIComponent(ps.bankId)}&idx=${ps.bankIdx}`,
+        { method: "POST" }
+      );
+      if (token !== state.rolloutToken) return;
+      const cur = paneState(pane);
+      if (!cur || cur.bankId !== ps.bankId || cur.bankIdx !== ps.bankIdx) continue;
+      state.rollouts[pane] = { bankId: ps.bankId, idx: ps.bankIdx, frames: res.frames };
+    }
+    const active = visiblePanes().filter((p) => state.rollouts[p]);
+    if (!active.length) return;
+    const maxFrame = Math.max(...active.map((p) => state.rollouts[p].frames.length - 1));
+    const rs = $("rolloutSlider");
+    rs.disabled = false;
+    rs.max = maxFrame;
+    rs.value = 0;
+    state.rolloutFrame = 0;
+    renderRolloutStatus();
+    renderPaneImages();
+    for (let k = 0; k <= maxFrame; k++) {
+      if (token !== state.rolloutToken) break;
+      if (!visiblePanes().some((p) => state.rollouts[p])) break;
+      state.rolloutFrame = k;
+      rs.value = k;
+      renderRolloutStatus();
+      renderPaneImages();
+      if (k < maxFrame) await new Promise((r) => setTimeout(r, 85));
+    }
+  } catch (err) {
+    showError(`Rollout failed: ${err.message}`);
+  } finally {
+    state.rolloutBusy = false;
+    updateControls();
+    renderRolloutStatus();
+  }
+}
+
+function renderTelemetry(pane) {
+  const el = $("telemetry" + pane);
+  const bankId = paneBankId(pane);
+  const bank = bankId ? BANKS[bankId] : null;
+  const d = state.details[pane];
+  const ps = paneState(pane);
+  if (!bank) { el.innerHTML = ""; return; }
+  const label = bank.meta.label;
+  if (!d) {
+    $("paneBadges" + pane).innerHTML = "";
+    el.innerHTML = `<div class="tele-head"><span class="tele-title">Bank ${pane} · ${escapeHtml(label)}</span>` +
+      `<span class="muted" style="font-size:11px">No state selected</span></div>`;
+    return;
+  }
+  const other = isCompare() ? state.details[pane === "A" ? "B" : "A"] : null;
+  const changed = (diff, threshold) => (other && Math.abs(diff) > threshold ? " changed" : "");
+  const dpos = other ? Math.hypot(
+    d.bottle_position[0] - other.bottle_position[0],
+    d.bottle_position[1] - other.bottle_position[1],
+    d.bottle_position[2] - other.bottle_position[2]
+  ) * 1000 : 0;
+  const drjaw = other ? Math.abs(d.right_jaw_mm - other.right_jaw_mm) : 0;
+  const dljaw = other ? Math.abs(d.left_jaw_mm - other.left_jaw_mm) : 0;
+  const dtilt = other ? Math.abs(d.bottle_tilt_deg - other.bottle_tilt_deg) : 0;
+
+  const badges = [
+    `<span class="badge fam${d.family_id}">${escapeHtml(d.family)}</span>`,
+    `<span class="badge">${escapeHtml(d.substage)}</span>`,
+    `<span class="badge ${d.right_holding ? "ok" : ""}">${d.right_holding ? "R: holding" : "R: free"}</span>`,
+    `<span class="badge ${d.left_holding ? "ok" : ""}">${d.left_holding ? "L: holding" : "L: free"}</span>`,
+  ].join("");
+  $("paneBadges" + pane).innerHTML = badges;
+  const bp = d.bottle_position_mm.map((v) => v.toFixed(1));
+  const bq = d.bottle_orientation.map((v) => v.toFixed(3));
+  const kvRows = [
+    ["bottle_pos (mm)", `[${bp.join(", ")}]`, changed(dpos, 0.5)],
+    ["bottle_tilt", `${d.bottle_tilt_deg.toFixed(2)}°`, changed(dtilt, 0.05)],
+    ["bottle_quat", `[${bq.join(", ")}]`, ""],
+    ["cap_unscrew u", `${d.cap_unscrew_progress.toFixed(4)} (${d.cap_unscrew_turns.toFixed(2)} turns)`, ""],
+    ["axial_lift", `${d.axial_lift_mm.toFixed(2)} mm`, ""],
+    ["traj (s_R, s_L)", `${d.traj_s_right === null ? "—" : d.traj_s_right.toFixed(3)}, ${d.traj_s_left === null ? "—" : d.traj_s_left.toFixed(3)}`, ""],
+    ["right jaw (pos / tgt)", `${d.right_jaw_mm.toFixed(2)} / ${d.right_jaw_target_mm.toFixed(2)} mm`, changed(drjaw, 0.5)],
+    ["left jaw (pos / tgt)", `${d.left_jaw_mm.toFixed(2)} / ${d.left_jaw_target_mm.toFixed(2)} mm`, changed(dljaw, 0.5)],
+    ["verify max pen", `${d.verify_penetration_mm.toFixed(4)} mm`, ""],
+    ["verify peak F", `${d.verify_peak_force_n.toFixed(2)} N`, ""],
+    ["verify max tilt", `${d.verify_tilt_deg.toFixed(2)}°`, ""],
+    ["loaded (R / L)", `${d.verify_right_loaded ? "YES" : "no"} / ${d.verify_left_loaded ? "YES" : "no"}`, ""],
+  ];
+  const kvHtml = kvRows.map(([k, v, cls]) =>
+    `<div class="kv"><span>${k}</span><span class="${cls.trim()}">${escapeHtml(v)}</span></div>`
+  ).join("");
+
+  const otherJoints = other ? other.arm_joint_and_gripper_positions : null;
+  const renderJointCol = (vals, lo, hi, prefix, offset) => vals.map((v, j) => {
+    const pct = Math.max(0, Math.min(100, ((v - lo[j]) / (hi[j] - lo[j])) * 100));
+    const isJaw = j === 7;
+    const lbl = isJaw ? "Jaw" : `${prefix}${j + 1}`;
+    const txt = isJaw ? `${(v * 1000).toFixed(1)}m` : v.toFixed(2);
+    const col = (pct < 4 || pct > 96) ? "var(--amber)" : "var(--accent)";
+    let diffCls = "";
+    let title = "";
+    if (otherJoints) {
+      const oi = offset + j;
+      const dv = Math.abs(v - otherJoints[oi]);
+      if (dv > 0.02) { diffCls = " diff"; title = ` title="Δ ${dv.toFixed(3)} rad vs other pane"`; }
+    }
+    return `<div class="jrow${diffCls}"${title}><span>${lbl}</span><div class="jbar"><div class="jfill" style="left:${pct}%;background:${col}"></div></div><span class="jval">${txt}</span></div>`;
+  }).join("");
+
+  el.innerHTML =
+    `<div class="tele-head">` +
+      `<span class="tele-title">Bank ${pane} · ${escapeHtml(label)} · #${d.index}` +
+      `${ps ? ` <span class="muted">(${ps.pos + 1} / ${ps.len})</span>` : ""}</span>` +
+      `<div class="badges">${badges}</div>` +
+    `</div>` +
+    `<div class="kv-grid">${kvHtml}</div>` +
+    `<div class="joints-wrap">` +
+      `<div class="joint-col"><h3>Left Arm &amp; Jaw</h3>${renderJointCol(d.arm_joint_and_gripper_positions.slice(0, 8), d.lo_l, d.hi_l, "L", 0)}</div>` +
+      `<div class="joint-col"><h3>Right Arm &amp; Jaw</h3>${renderJointCol(d.arm_joint_and_gripper_positions.slice(8, 16), d.lo_r, d.hi_r, "R", 8)}</div>` +
+    `</div>`;
+}
+
+function updateDiff() {
+  const el = $("diffStrip");
+  if (!isCompare()) { el.style.display = "none"; return; }
+  el.style.display = "flex";
+  const a = state.details.A;
+  const b = state.details.B;
+  if (!a || !b) {
+    el.innerHTML = `<span class="muted">Select a state in both panes to compare.</span>`;
+    return;
+  }
+  const dx = (a.bottle_position[0] - b.bottle_position[0]) * 1000;
+  const dy = (a.bottle_position[1] - b.bottle_position[1]) * 1000;
+  const dz = (a.bottle_position[2] - b.bottle_position[2]) * 1000;
+  const dpos = Math.hypot(dx, dy, dz);
+  const dtilt = Math.abs(a.bottle_tilt_deg - b.bottle_tilt_deg);
+  const drjaw = Math.abs(a.right_jaw_mm - b.right_jaw_mm);
+  const dljaw = Math.abs(a.left_jaw_mm - b.left_jaw_mm);
+  const ja = a.arm_joint_and_gripper_positions;
+  const jb = b.arm_joint_and_gripper_positions;
+  let djoint = 0;
+  for (const j of [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14]) {
+    djoint = Math.max(djoint, Math.abs(ja[j] - jb[j]));
+  }
+  const subMatch = a.family === b.family && a.substage === b.substage;
+  el.innerHTML =
+    `<span class="diff-chip ${dpos < 5 ? "close" : ""}">Δ bottle pos <b>${dpos.toFixed(1)} mm</b></span>` +
+    `<span class="diff-chip">Δ right jaw <b>${drjaw.toFixed(1)} mm</b></span>` +
+    `<span class="diff-chip">Δ left jaw <b>${dljaw.toFixed(1)} mm</b></span>` +
+    `<span class="diff-chip">Δ max joint <b>${djoint.toFixed(3)} rad</b></span>` +
+    `<span class="diff-chip">Δ tilt <b>${dtilt.toFixed(2)}°</b></span>` +
+    `<span class="diff-chip ${subMatch ? "ok" : "warn"}">${subMatch ? "same substage" : `${escapeHtml(a.substage)} vs ${escapeHtml(b.substage)}`}</span>`;
+}
+
+function collectPlotPoints() {
+  const cfg = PLOT_MODES[$("plotMode").value] || PLOT_MODES.xy;
+  const groups = [];
+  for (const pane of visiblePanes()) {
+    const bankId = paneBankId(pane);
+    const bank = BANKS[bankId];
+    if (!bank) continue;
+    const list = state.filtered[pane] || [];
+    const idx = bank.index;
+    const pts = [];
+    for (let pos = 0; pos < list.length; pos++) {
+      const i = list[pos];
+      const xv = idx[cfg.x] ? idx[cfg.x][i] : null;
+      const yv = idx[cfg.y] ? idx[cfg.y][i] : null;
+      if (xv === null || yv === null || !Number.isFinite(xv) || !Number.isFinite(yv)) continue;
+      pts.push({
+        pane, pos, bankIdx: i,
+        x: xv * (cfg.xScale || 1),
+        y: yv * (cfg.yScale || 1),
+      });
+    }
+    groups.push({
+      pane, bankId, label: bank.meta.label,
+      color: pane === "A" ? "#58a6ff" : "#f0883e",
+      pts,
+    });
+  }
+  return { cfg, groups };
+}
+
+function drawScatter() {
+  const canvas = $("scatter");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const { cfg, groups } = collectPlotPoints();
+  const legend = $("scatterLegend");
+  legend.innerHTML = groups.map((g) =>
+    `<span><span class="dot" style="background:${g.color}"></span>${g.pane}: ${escapeHtml(g.label)} (${g.pts.length})</span>`
+  ).join("");
+
+  const all = [];
+  for (const g of groups) for (const p of g.pts) all.push(p);
+  if (!all.length) {
+    lastPlot = null;
+    ctx.fillStyle = "#8b98ad";
+    ctx.font = "12px -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("No points match the active filter.", W / 2, H / 2);
+    ctx.textAlign = "left";
+    return;
+  }
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  for (const p of all) {
+    if (p.x < xmin) xmin = p.x;
+    if (p.x > xmax) xmax = p.x;
+    if (p.y < ymin) ymin = p.y;
+    if (p.y > ymax) ymax = p.y;
+  }
+  if (xmax - xmin < 1e-9) { xmin -= 1; xmax += 1; }
+  if (ymax - ymin < 1e-9) { ymin -= 1; ymax += 1; }
+  const padX = (xmax - xmin) * 0.05;
+  const padY = (ymax - ymin) * 0.05;
+  xmin -= padX; xmax += padX; ymin -= padY; ymax += padY;
+
+  const padL = 52, padR = 14, padT = 14, padB = 34;
+  const sx = (x) => padL + ((x - xmin) / (xmax - xmin)) * (W - padL - padR);
+  const sy = (y) => H - padB - ((y - ymin) / (ymax - ymin)) * (H - padT - padB);
+
+  // Grid
+  ctx.strokeStyle = "#202632";
+  ctx.lineWidth = 1;
+  for (let k = 1; k < 4; k++) {
+    const gx = padL + ((W - padL - padR) * k) / 4;
+    const gy = padT + ((H - padT - padB) * k) / 4;
+    ctx.beginPath(); ctx.moveTo(gx, padT); ctx.lineTo(gx, H - padB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke();
+  }
+  ctx.strokeStyle = "#2a3342";
+  ctx.strokeRect(padL, padT, W - padL - padR, H - padT - padB);
+
+  const fmtTick = (v) => {
+    if (Math.abs(v) >= 1000) return v.toFixed(0);
+    if (Math.abs(v) >= 10) return v.toFixed(1);
+    return v.toFixed(cfg.de);
+  };
+  ctx.fillStyle = "#8b98ad";
+  ctx.font = "10px ui-monospace, monospace";
+  ctx.fillText(fmtTick(xmin), padL, H - 18);
+  ctx.fillText(fmtTick((xmin + xmax) / 2), (padL + W - padR) / 2 - 16, H - 18);
+  ctx.fillText(fmtTick(xmax), W - padR - 34, H - 18);
+  ctx.fillText(fmtTick(ymax), 4, padT + 8);
+  ctx.fillText(fmtTick(ymin), 4, H - padB);
+  ctx.fillText(`${cfg.xLabel}  vs  ${cfg.yLabel}`, padL + 4, H - 4);
+
+  // Points (Bank A first with larger radius, Bank B second smaller so overlaps show both)
+  for (const g of groups) {
+    ctx.fillStyle = g.color + (g.pane === "A" ? "aa" : "cc");
+    const r = g.pane === "A" ? 2.6 : 1.8;
+    for (const p of g.pts) {
+      ctx.beginPath();
+      ctx.arc(sx(p.x), sy(p.y), r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Selection rings
+  const points = [];
+  for (const g of groups) {
+    for (const p of g.pts) {
+      points.push({ pane: p.pane, pos: p.pos, x: p.x, y: p.y, px: sx(p.x), py: sy(p.y) });
+    }
+    const ps = paneState(g.pane);
+    if (ps) {
+      const sel = g.pts.find((p) => p.pos === ps.pos);
+      if (sel) {
+        const cx = sx(sel.x), cy = sy(sel.y);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - 11, cy); ctx.lineTo(cx + 11, cy);
+        ctx.moveTo(cx, cy - 11); ctx.lineTo(cx, cy + 11);
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 10px ui-monospace, monospace";
+        ctx.fillText(g.pane, cx + 8, cy - 8);
+      }
+    }
+  }
+  lastPlot = { points };
+}
+
+function buildCamTabs() {
+  const wrap = $("camTabs");
+  wrap.innerHTML = "";
+  for (const key of META.cameras) {
+    const b = document.createElement("button");
+    b.textContent = CAM_LABELS[key] || key;
+    b.dataset.cam = key;
+    b.classList.toggle("active", key === state.cam);
+    b.onclick = () => {
+      state.cam = key;
+      wrap.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x.dataset.cam === key));
+      renderPaneImages();
+      renderRolloutStatus();
+    };
+    wrap.appendChild(b);
+  }
+}
+
+function updateSubstageOptions() {
+  const sel = $("substageSel");
+  sel.innerHTML = "";
+  const opts = [["all", "All"]];
+  if (state.family === "init") {
+    META.init_substages.forEach((name, sid) => opts.push([String(sid), name]));
+  } else if (state.family === "unscrew-progress") {
+    META.unscrew_substages.forEach((name, sid) => opts.push([String(sid), name]));
+  } else if (state.family === "grasped") {
+    opts.push(["0", "transport"]);
+  }
+  for (const [v, l] of opts) {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = l;
+    sel.appendChild(o);
+  }
+  sel.value = state.substage;
+}
+
+function buildFamilyTabs() {
+  const wrap = $("familyTabs");
+  wrap.innerHTML = "";
+  const panes = visiblePanes();
+  const keys = ["all", ...META.families];
+  for (const key of keys) {
+    const b = document.createElement("button");
+    let counts;
+    if (key === "all") counts = panes.map((p) => BANKS[paneBankId(p)].index.count);
+    else counts = panes.map((p) => BANKS[paneBankId(p)].counts[key] ?? 0);
+    b.textContent = counts.length > 1 ? `${key} (${counts.join(" / ")})` : `${key} (${counts[0] ?? 0})`;
+    b.title = counts.length > 1 ? "Bank A / Bank B entry counts" : "Entry count";
+    b.dataset.fam = key;
+    b.classList.toggle("active", key === state.family);
+    b.onclick = () => {
+      state.family = key;
+      state.substage = "all";
+      updateSubstageOptions();
+      buildFamilyTabs();
+      setMatchMsg("");
+      applyFilter(true);
+    };
+    wrap.appendChild(b);
+  }
+}
+
+function bankBadgeHtml(pane, bankId) {
+  const s = BANKS[bankId].meta;
+  const byFam = {};
+  for (const x of s.substage_breakdown || []) {
+    (byFam[x.family] = byFam[x.family] || []).push(`${x.substage} ${x.count}`);
+  }
+  const subText = META.families.map((f) => {
+    const extra = byFam[f] ? ` (${byFam[f].join(", ")})` : "";
+    return `${f} ${s.families[f] ?? 0}${extra}`;
+  }).join(" · ");
+  return `<div class="bank-badge ${pane === "A" ? "bank-a" : "bank-b"}">` +
+    `<div class="bb-title"><span class="dot ${pane === "A" ? "dot-a" : "dot-b"}"></span><strong>Bank ${pane}</strong> · ${escapeHtml(s.label)}</div>` +
+    `<div class="bb-meta"><span>sha <code>${escapeHtml(s.sha256.slice(0, 12))}</code></span><span>seed ${escapeHtml(String(s.seed ?? "—"))}</span><span>${s.rows} rows</span></div>` +
+    `<div class="bb-sub">${escapeHtml(subText)}</div>` +
+    `<div class="bb-path" title="${escapeHtml(s.path)}">${escapeHtml(s.path)}</div>` +
+    `</div>`;
+}
+
+function summaryRows(breakdown) {
+  const rows = [
+    { label: "Label", cell: (s) => escapeHtml(s.label) },
+    { label: "File", cell: (s) => `<span title="${escapeHtml(s.path)}">${escapeHtml(basename(s.path))}</span>` },
+    { label: "SHA-256", cell: (s) => `<code title="${escapeHtml(s.sha256)}">${escapeHtml(s.sha256.slice(0, 12))}…</code>` },
+    { label: "Seed", cell: (s) => escapeHtml(String(s.seed ?? "—")) },
+    { label: "Rows", cell: (s) => String(s.rows), delta: (a, b) => fmtSigned(b.rows - a.rows, 0) },
+  ];
+  for (const f of META.families) {
+    rows.push({
+      label: `${f} rows`,
+      cell: (s) => String(s.families[f] ?? 0),
+      delta: (a, b) => fmtSigned((b.families[f] ?? 0) - (a.families[f] ?? 0), 0),
+    });
+  }
+  for (const bd of breakdown) {
+    rows.push({
+      label: `${bd.family} · ${bd.substage}`,
+      cell: (s) => {
+        const hit = (s.substage_breakdown || []).find((x) => x.family === bd.family && x.substage === bd.substage);
+        return String(hit ? hit.count : 0);
+      },
+      delta: (a, b) => {
+        const ha = (a.substage_breakdown || []).find((x) => x.family === bd.family && x.substage === bd.substage);
+        const hb = (b.substage_breakdown || []).find((x) => x.family === bd.family && x.substage === bd.substage);
+        return fmtSigned((hb ? hb.count : 0) - (ha ? ha.count : 0), 0);
+      },
+    });
+  }
+  const rangeRow = (label, key, dec) => ({
+    label,
+    cell: (s) => fmtRange(s[key], dec),
+    delta: (a, b) => {
+      const ra = a[key], rb = b[key];
+      if (!ra || !rb || ra.min === null || rb.min === null) return "—";
+      return `${fmtSigned(rb.min - ra.min, dec)} / ${fmtSigned(rb.max - ra.max, dec)}`;
+    },
+  });
+  const jawRow = (label, key) => ({
+    label,
+    cell: (s) => fmtJaw(s[key], 1),
+    delta: (a, b) => {
+      const ja = a[key], jb = b[key];
+      if (!ja || !jb || ja.median === null || jb.median === null) return "—";
+      return fmtSigned(jb.median - ja.median, 1) + " med";
+    },
+  });
+  const pctRow = (label, key) => ({
+    label,
+    cell: (s) => fmtPct(s[key]),
+    delta: (a, b) => {
+      if (a[key] === null || b[key] === null) return "—";
+      return fmtSigned((b[key] - a[key]) * 100, 1) + " pp";
+    },
+  });
+  rows.push(rangeRow("Bottle X range (mm)", "bottle_x_mm", 1));
+  rows.push(rangeRow("Bottle Y range (mm)", "bottle_y_mm", 1));
+  rows.push(rangeRow("Bottle Z range (mm)", "bottle_z_mm", 1));
+  rows.push(jawRow("Right jaw min / med / max (mm)", "right_jaw_mm"));
+  rows.push(jawRow("Left jaw min / med / max (mm)", "left_jaw_mm"));
+  rows.push(pctRow("Right holding", "right_holding_fraction"));
+  rows.push(pctRow("Left holding", "left_holding_fraction"));
+  rows.push(pctRow("Right loaded", "verify_right_loaded_fraction"));
+  rows.push(pctRow("Left loaded", "verify_left_loaded_fraction"));
+  const scalarRow = (label, key, dec) => ({
+    label,
+    cell: (s) => fmtNum(s[key], dec),
+    delta: (a, b) => {
+      if (a[key] === null || b[key] === null) return "—";
+      return fmtSigned(b[key] - a[key], dec);
+    },
+  });
+  rows.push(scalarRow("Verify max pen (mm)", "verify_max_penetration_mm", 4));
+  rows.push(scalarRow("Verify max force (N)", "verify_max_peak_force_n", 2));
+  rows.push(scalarRow("Verify max tilt (°)", "verify_max_tilt_deg", 2));
+  rows.push({
+    label: "Unscrew u range",
+    cell: (s) => fmtRange(s.unscrew_progress, 3),
+    delta: (a, b) => {
+      const ra = a.unscrew_progress, rb = b.unscrew_progress;
+      if (!ra || !rb || ra.max === null || rb.max === null) return "—";
+      return fmtSigned(rb.max - ra.max, 3) + " max";
+    },
+  });
+  return rows;
+}
+
+function buildSummaryTable() {
+  const compare = isCompare();
+  const cols = [["A", BANKS[state.leftId].meta]];
+  if (compare) cols.push(["B", BANKS[state.rightId].meta]);
+  const head = $("summaryHead");
+  const body = $("summaryBody");
+  head.innerHTML = `<tr><th>Metric</th>` +
+    cols.map(([p, s]) => `<th><span class="dot ${p === "A" ? "dot-a" : "dot-b"}"></span> Bank ${p} · ${escapeHtml(s.label)}</th>`).join("") +
+    (compare ? `<th>Δ (B−A)</th>` : "") + `</tr>`;
+  const rows = summaryRows(cols[0][1].substage_breakdown || []);
+  body.innerHTML = rows.map((r) => {
+    const cells = cols.map(([, s]) => `<td>${r.cell(s)}</td>`).join("");
+    const delta = compare
+      ? (r.delta ? `<td class="delta">${r.delta(cols[0][1], cols[1][1])}</td>` : `<td class="delta muted">—</td>`)
+      : "";
+    return `<tr><td class="metric">${escapeHtml(r.label)}</td>${cells}${delta}</tr>`;
+  }).join("");
+}
+
+function updateBankChrome() {
+  const showPickers = META.banks.length > 2;
+  $("bankPickers").style.display = showPickers ? "flex" : "none";
+  if (showPickers) {
+    for (const [selId, cur] of [["leftBankSel", state.leftId], ["rightBankSel", state.rightId]]) {
+      const sel = $(selId);
+      sel.innerHTML = META.banks.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.label)}</option>`).join("");
+      sel.value = cur;
+    }
+  }
+  $("modeToggle").style.display = META.banks.length > 1 ? "flex" : "none";
+  const panes = visiblePanes();
+  $("paneTitleA").textContent = `Bank A · ${BANKS[state.leftId].meta.label}`;
+  $("paneTitleB").textContent = state.rightId ? `Bank B · ${BANKS[state.rightId].meta.label}` : "Bank B";
+  $("bankBadges").innerHTML = panes.map((p) => bankBadgeHtml(p, paneBankId(p))).join("");
+  buildFamilyTabs();
+  buildSummaryTable();
+  updateControls();
+}
+
+function updateControls() {
+  const compare = isCompare();
+  document.body.classList.toggle("mode-compare", compare);
+  document.body.classList.toggle("mode-single", !compare);
+  $("modeCompare").classList.toggle("active", compare);
+  $("modeSingle").classList.toggle("active", !compare);
+  $("syncLabel").style.display = compare ? "flex" : "none";
+  $("syncChk").checked = state.sync;
+  $("matchBtn").style.display = compare ? "" : "none";
+  $("matchMsg").style.display = compare ? "" : "none";
+
+  const synced = isSynced();
+  $("sharedNav").style.display = synced ? "grid" : "none";
+  $("navA").style.display = synced ? "none" : "grid";
+  $("navB").style.display = (compare && !synced) ? "grid" : "none";
+  $("paneB").style.display = compare ? "flex" : "none";
+  $("telemetryB").style.display = compare ? "flex" : "none";
+  $("diffStrip").style.display = compare ? "flex" : "none";
+
+  const maxLen = maxFilteredLen();
+  const sharedVal = maxLen ? Math.min(state.cursorShared, maxLen - 1) : 0;
+  const sharedSlider = $("slider");
+  sharedSlider.max = Math.max(0, maxLen - 1);
+  sharedSlider.value = sharedVal;
+  sharedSlider.disabled = !synced || !maxLen;
+  const posInput = $("posInput");
+  posInput.max = Math.max(0, maxLen - 1);
+  posInput.value = sharedVal;
+  posInput.disabled = !synced || !maxLen;
+  $("prevBtn").disabled = !synced || !maxLen;
+  $("nextBtn").disabled = !synced || !maxLen;
+  $("randBtn").disabled = !synced || !maxLen;
+  $("playBtn").disabled = !synced || !maxLen;
+  $("sharedCounter").textContent = maxLen ? `${sharedVal + 1} / ${maxLen}` : "0 / 0";
+
+  for (const pane of ["A", "B"]) {
+    const list = state.filtered[pane] || [];
+    const ps = paneState(pane);
+    const sl = $("slider" + pane);
+    sl.max = Math.max(0, list.length - 1);
+    sl.value = ps ? ps.pos : 0;
+    sl.disabled = list.length === 0;
+    const pi = $("pos" + pane);
+    pi.max = Math.max(0, list.length - 1);
+    pi.value = ps ? ps.pos : 0;
+    pi.disabled = list.length === 0;
+    $("prev" + pane).disabled = list.length === 0;
+    $("next" + pane).disabled = list.length === 0;
+    $("rand" + pane).disabled = list.length === 0;
+    $("play" + pane).disabled = list.length === 0;
+    $("counter" + pane).textContent = ps ? `${ps.pos + 1} / ${ps.len}` : "0 / 0";
+    $("pane" + pane).classList.toggle("active-pane", !synced && state.activePane === pane);
+  }
+
+  const a = paneState("A");
+  const b = compare ? paneState("B") : null;
+  const busy = state.rolloutBusy;
+  $("rolloutABtn").disabled = busy || !a;
+  $("rolloutBBtn").style.display = compare ? "" : "none";
+  $("rolloutBBtn").disabled = busy || !b;
+  $("rolloutBothBtn").style.display = compare ? "" : "none";
+  $("rolloutBothBtn").disabled = busy || !a || !b;
+  const anyRollout = visiblePanes().some((p) => state.rollouts[p]);
+  $("resetRolloutBtn").disabled = busy || !anyRollout;
+  $("rolloutSlider").disabled = busy || !anyRollout;
+
+  document.querySelectorAll(".play-btn").forEach((btn) => {
+    btn.textContent = state.playing ? "Pause" : "Play";
+  });
+}
+
+function setMode(mode) {
+  if (mode === state.mode) return;
+  if (mode === "compare" && META.banks.length < 2) return;
+  state.mode = mode;
+  if (mode === "single") state.rollouts.B = null;
+  clearRollout("both");
+  setMatchMsg("");
+  updateBankChrome();
+  applyFilter(true);
+}
+
+async function setBank(pane, id) {
+  if (!id) return;
+  if (pane === "A") state.leftId = id;
+  else state.rightId = id;
+  try {
+    await ensureBank(id);
+  } catch (err) {
+    showError(`Failed to load bank: ${err.message}`);
+    return;
+  }
+  clearRollout("both");
+  setMatchMsg("");
+  updateBankChrome();
+  applyFilter(true);
+}
+
+function wireEvents() {
+  $("modeCompare").onclick = () => setMode("compare");
+  $("modeSingle").onclick = () => setMode("single");
+  $("leftBankSel").onchange = (e) => setBank("A", e.target.value);
+  $("rightBankSel").onchange = (e) => setBank("B", e.target.value);
+  $("substageSel").onchange = (e) => { state.substage = e.target.value; setMatchMsg(""); applyFilter(true); };
+  $("sortSel").onchange = (e) => { state.sort = e.target.value; setMatchMsg(""); applyFilter(true); };
+  $("syncChk").onchange = (e) => {
+    state.sync = e.target.checked;
+    if (state.sync) {
+      const len = maxFilteredLen();
+      state.cursorShared = Math.min(state.cursors[state.activePane] || 0, len ? len - 1 : 0);
+      clearRollout("both");
+    } else {
+      state.cursors.A = state.cursorShared;
+      state.cursors.B = state.cursorShared;
+    }
+    updateControls();
+    showSelected();
+  };
+  $("matchBtn").onclick = matchNearest;
+  $("plotMode").onchange = () => drawScatter();
+
+  $("prevBtn").onclick = () => stepCursor(-1);
+  $("nextBtn").onclick = () => stepCursor(1);
+  $("randBtn").onclick = () => randomize();
+  $("playBtn").onclick = togglePlay;
+  $("slider").oninput = (e) => {
+    state.cursorShared = Number(e.target.value);
+    clearRollout("both");
+    showSelected();
+  };
+  $("posInput").onchange = (e) => {
+    const len = maxFilteredLen();
+    state.cursorShared = Math.max(0, Math.min(len ? len - 1 : 0, Number(e.target.value) || 0));
+    clearRollout("both");
+    showSelected();
+  };
+
+  for (const pane of ["A", "B"]) {
+    $("prev" + pane).onclick = () => { state.activePane = pane; stepCursor(-1, pane); };
+    $("next" + pane).onclick = () => { state.activePane = pane; stepCursor(1, pane); };
+    $("rand" + pane).onclick = () => { state.activePane = pane; randomize(pane); };
+    $("play" + pane).onclick = togglePlay;
+    $("slider" + pane).oninput = (e) => {
+      state.activePane = pane;
+      state.cursors[pane] = Number(e.target.value);
+      clearRollout(pane);
+      showSelected();
+    };
+    $("pos" + pane).onchange = (e) => {
+      state.activePane = pane;
+      const len = (state.filtered[pane] || []).length;
+      state.cursors[pane] = Math.max(0, Math.min(len ? len - 1 : 0, Number(e.target.value) || 0));
+      clearRollout(pane);
+      showSelected();
+    };
+    $("pane" + pane).onclick = () => {
+      if (!isSynced() && state.activePane !== pane) {
+        state.activePane = pane;
+        updateControls();
+      }
+    };
+  }
+
+  $("rolloutABtn").onclick = () => runRolloutFor(["A"]);
+  $("rolloutBBtn").onclick = () => runRolloutFor(["B"]);
+  $("rolloutBothBtn").onclick = () => runRolloutFor(["A", "B"]);
+  $("resetRolloutBtn").onclick = () => {
+    clearRollout("both");
+    renderPaneImages();
+    renderRolloutStatus();
+    updateControls();
+  };
+  $("rolloutSlider").oninput = (e) => {
+    state.rolloutToken++;
+    state.rolloutFrame = Number(e.target.value);
+    renderRolloutStatus();
+    renderPaneImages();
+  };
+
+  $("scatter").onclick = (ev) => {
+    if (!lastPlot || !lastPlot.points.length) return;
+    const canvas = ev.target;
+    const rect = canvas.getBoundingClientRect();
+    const mx = (ev.clientX - rect.left) * (canvas.width / rect.width);
+    const my = (ev.clientY - rect.top) * (canvas.height / rect.height);
+    let best = null, bestD = Infinity;
+    for (const p of lastPlot.points) {
+      const d = (p.px - mx) ** 2 + (p.py - my) ** 2;
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    if (!best || bestD > 16 * 16) return;
+    if (isSynced()) {
+      state.cursors.A = state.cursorShared;
+      state.cursors.B = state.cursorShared;
+      state.sync = false;
+      $("syncChk").checked = false;
+    }
+    state.activePane = best.pane;
+    state.cursors[best.pane] = best.pos;
+    clearRollout(best.pane);
+    setMatchMsg("");
+    showSelected();
+  };
+
+  window.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); stepCursor(-1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); stepCursor(1); }
+    else if (e.key === "r" || e.key === "R") { randomize(); }
+    else if (e.key === " ") { e.preventDefault(); togglePlay(); }
+    else if (e.key === "p" || e.key === "P") { runRolloutFor(isCompare() ? ["A", "B"] : ["A"]); }
+  });
+}
+
+async function init() {
+  try {
+    META = await fetchJSON("/api/meta");
+    state.mode = META.default_mode;
+    state.leftId = META.default_left;
+    state.rightId = META.default_right;
+    await ensureBank(state.leftId);
+    if (state.rightId) await ensureBank(state.rightId);
+    buildCamTabs();
+    updateSubstageOptions();
+    wireEvents();
+    updateBankChrome();
+    applyFilter(true);
+  } catch (err) {
+    showError(`Initialization failed: ${err.message}`);
+    console.error(err);
+  }
+}
+
+init();
+</script>
+</body>
+</html>

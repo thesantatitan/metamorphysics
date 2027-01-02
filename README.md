@@ -110,3 +110,16 @@ ssh -N -L 127.0.0.1:8785:127.0.0.1:8785 popdesk
 ```
 
 Open [the local viewer](http://127.0.0.1:8785). Switch between Fast CUDA, Stock Bullet 4 and pose inspection. Step or play, select a camera, and save a PNG or MP4. Stop the server and tunnel with Ctrl-C. Leave ports 8780, 8767 and 8299 untouched. [The renderer report](docs/task5_photoreal_report.md) covers calibration, the fitted ISP and offline still rendering.
+
+### Compare reset banks
+
+`scripts/reset_bank_viewer.py` serves a loopback (default `127.0.0.1:8787`) side-by-side viewer for one or more reset banks. Pass `--bank [LABEL=]PATH` once per bank; with two or more banks it opens in side-by-side compare mode with synced browsing, independent scrubbing, nearest-state matching, overlaid distribution plots, summary deltas, and optional `+100ms` FastSim Stage 2 MIT rollouts.
+
+```bash
+PYTHONPATH=python python scripts/reset_bank_viewer.py \
+  --bank "GPT-6.2-Sol=configs/reset_bank_init_4096.npz" \
+  --bank "DeepSeek-Ultrafast=$HOME/metamorphysics-mmp/work/reset_bank_init_4096_deepseek/configs/reset_bank_init_4096.npz" \
+  --port 8787
+```
+
+Tunnel the port with `ssh -N -L 127.0.0.1:8787:127.0.0.1:8787 popdesk` and open `http://127.0.0.1:8787`. Pass `--sim-lib` to point at an explicit `libopenarm_fast_sim.so`. Leave ports 8780, 8767, 8299 and 8786 untouched.
