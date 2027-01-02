@@ -176,6 +176,14 @@ class ResetBankConfig:
     min_arm_clearance_m: float = 0.032
     min_table_clearance_m: float = 0.004
 
+    # Balance the init quota across these substages in canonical order.
+    init_substages: tuple[str, ...] = INIT_SUBSTAGES
+
+    def __post_init__(self) -> None:
+        selected = set(self.init_substages)
+        if not selected or len(selected) != len(self.init_substages) or selected.difference(INIT_SUBSTAGES):
+            raise ValueError(f"init_substages must be a nonempty selection of distinct names from {INIT_SUBSTAGES}")
+
     def family_counts(self) -> dict[str, int]:
         return {
             "init": self.init_count,
@@ -1352,13 +1360,12 @@ def build_reset_bank(
     lib_path: str | Path | None = None,
     verbose: bool = True,
 ) -> ResetBank:
-    """Generate and physics-validate a full reset bank across all three families."""
+    """Generate and physics-validate the configured reset families and init substages."""
     cfg = ResetBankConfig() if cfg is None else cfg
     rng = np.random.default_rng(cfg.seed)
     ik = OpenArmIK()
     traj = TransportTrajectory(ik, cfg)
 
-    collected: dict[str, list[dict[str, np.ndarray]]] = {f: [] for f in FAMILIES}
     attempts_by_family: dict[str, int] = {f: 0 for f in FAMILIES}
     phys_tested_by_family: dict[str, int] = {f: 0 for f in FAMILIES}
 
@@ -1366,8 +1373,11 @@ def build_reset_bank(
         if target_count <= 0:
             return {}
         if name == "init":
-            # Exact balanced quota across pre-grasp, enveloping/closing, and grasped-on-table
-            sub_quotas = [target_count // 3 + int(k < target_count % 3) for k in range(len(INIT_SUBSTAGES))]
+            selected_ids = [sid for sid, substage in enumerate(INIT_SUBSTAGES) if substage in cfg.init_substages]
+            quota, extra = divmod(target_count, len(selected_ids))
+            sub_quotas = [0] * len(INIT_SUBSTAGES)
+            for rank, sid in enumerate(selected_ids):
+                sub_quotas[sid] = quota + int(rank < extra)
         elif name == "unscrew-progress":
             hold_n = int(round(target_count * cfg.unscrew_left_holding_prob))
             sub_quotas = [target_count - hold_n, hold_n]

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from openarm_mmp.reset_bank import FAMILIES, ResetBank, ResetBankConfig, build_reset_bank
+from openarm_mmp.reset_bank import FAMILIES, INIT_SUBSTAGES, ResetBank, ResetBankConfig, build_reset_bank
 
 
 def render_preview(bank: ResetBank, output_png: Path, samples_per_family: int = 4) -> None:
@@ -32,12 +32,12 @@ def render_preview(bank: ResetBank, output_png: Path, samples_per_family: int = 
             # Pick representative samples covering substages / trajectory / unscrew progress
             if name == "init" and samples_per_family >= 3:
                 chosen_list = []
-                for sid in range(3):
+                for sid in range(len(INIT_SUBSTAGES)):
                     sub = idxs[bank.substage_id[idxs] == sid]
                     if len(sub):
                         chosen_list.append(int(sub[0]))
                 # Fill remaining slots from distinct substages
-                for sid in range(3):
+                for sid in range(len(INIT_SUBSTAGES)):
                     if len(chosen_list) >= samples_per_family:
                         break
                     sub = idxs[bank.substage_id[idxs] == sid]
@@ -92,9 +92,13 @@ def render_preview(bank: ResetBank, output_png: Path, samples_per_family: int = 
                 )
                 tiles.append(tile)
             rows.append(np.hstack(tiles))
-        sheet = np.vstack(rows)
+        width = max(row.shape[1] for row in rows)
+        sheet = np.vstack(
+            [cv2.copyMakeBorder(row, 0, 0, 0, width - row.shape[1], cv2.BORDER_CONSTANT) for row in rows]
+        )
         output_png.parent.mkdir(parents=True, exist_ok=True)
-        cv2.imwrite(str(output_png), cv2.cvtColor(sheet, cv2.COLOR_RGB2BGR))
+        if not cv2.imwrite(str(output_png), cv2.cvtColor(sheet, cv2.COLOR_RGB2BGR)):
+            raise OSError(f"Failed to write reset bank preview to {output_png}")
     finally:
         rig.close()
 
@@ -158,9 +162,14 @@ def main() -> None:
     parser.add_argument("--summary-json", type=Path, default=Path("docs/artifacts/reset_bank_summary.json"))
     parser.add_argument("--preview-png", type=Path, default=Path("docs/artifacts/reset_bank_preview.png"))
     parser.add_argument("--init-count", type=int, default=1024)
+    parser.add_argument(
+        "--init-substages", nargs="+", choices=INIT_SUBSTAGES, default=INIT_SUBSTAGES,
+        help="init substages to sample in balanced quotas (default: all three)",
+    )
     parser.add_argument("--grasped-count", type=int, default=1024)
     parser.add_argument("--unscrew-count", type=int, default=1024)
     parser.add_argument("--seed", type=int, default=20261230)
+    parser.add_argument("--sim-lib", type=Path, help="path to the FastSim shared library")
     parser.add_argument("--no-preview", action="store_true")
     parser.add_argument("--stock-audit", type=int, default=8, help="samples per family to audit in Stock Bullet 4 (0 disables)")
     args = parser.parse_args()
@@ -170,9 +179,10 @@ def main() -> None:
         grasped_count=args.grasped_count,
         unscrew_count=args.unscrew_count,
         seed=args.seed,
+        init_substages=tuple(args.init_substages),
     )
     t0 = time.perf_counter()
-    bank = build_reset_bank(cfg, verbose=True)
+    bank = build_reset_bank(cfg, lib_path=args.sim_lib, verbose=True)
     elapsed_s = time.perf_counter() - t0
     bank.save(args.output)
 
@@ -180,6 +190,7 @@ def main() -> None:
         "output_path": str(args.output),
         "size_bytes": args.output.stat().st_size,
         "build_time_s": round(elapsed_s, 3),
+        "config": bank.metadata["config"],
         "summary": bank.summary(),
         "generation_stats": bank.metadata["generation_stats"],
     }
