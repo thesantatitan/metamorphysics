@@ -85,3 +85,43 @@ show bottle contact at each recorded decision. Peak force tracks the largest
 individual pad contact seen so far. A successful grasp requires 500 ms of
 continuous stable pinch. The result badge reports the terminal outcome even
 when the replay is paused on an earlier frame.
+
+## Live interactive policy viewer
+
+`scripts/live_grasp_viewer.py` (also `python -m openarm_mmp.webapp.live_grasp_viewer`)
+runs the trained GL45 policy continuously on one FastSim Stage 2 MIT world and lets
+the bottle be moved live while the policy keeps reacting. It reads `best.gl45`,
+`latest.gl45`, `val.bin`, `split.json` and `config.json` from the run directory
+without modifying them, evaluates the exact BF16 mean-action actor (64-D observation,
+5 x 2 ms ticks per 100 Hz decision, per-tick bilateral grasp predicate) and renders
+with the same EGL `WorkcellRenderer` on the single HTTP server thread.
+
+```bash
+cmake --build build -j6 --target grasp_rollout
+PYTHONPATH=python python scripts/live_grasp_viewer.py \
+  --run-dir ~/metamorphysics-mmp/work/ppo-gl45/outputs/gl45-binary-100k-s17 \
+  --bank-npz configs/reset_bank_init_4096.npz \
+  --port 8792
+```
+
+Tunnel with `ssh -N -L 127.0.0.1:8792:127.0.0.1:8792 popdesk` and open
+`http://127.0.0.1:8792`. The simulation starts playing immediately and never stops
+on its own at grasp success or the 200-step horizon unless **Auto-stop on 200-step
+horizon** is enabled. Click or drag anywhere on the top-down table pad
+(`x in [0.24, 0.48] m`, `y in [-0.22, 0.06] m`) to teleport the bottle upright and
+reseat its cap; the shaded patch (`x in [0.30, 0.42] m`, `y in [-0.15, -0.01] m`) is
+the trained init distribution. With **Re-open jaw on bottle move** on (default), a
+bottle move opens the right jaw so the policy can cleanly re-approach from a pinch;
+switch it off to watch the pure policy recover. The X/Y mm sliders, in-patch random
+button, patch-corner presets, Play/Pause, +10/+50 ms steps, speed, Open right jaw,
+random approach/enveloping reset and Best/Latest checkpoint switch all update the
+running world. Live telemetry shows the status badge (Approaching, Pinching,
+Grasped, Paused, Unsafe), F1/F2 right pad forces, continuous hold, bottle position
+and tilt, in-patch/OOD badge, penetration, jaw travel/target, sim/render rates and
+the eight mean actions.
+
+Endpoints: `GET /`, `/api/meta`, `/api/status`, `/api/frame?view=closeup|overview|right_wrist|all`,
+and `POST /api/step`, `/api/bottle`, `/api/reset`, `/api/checkpoint`, `/api/play`,
+`/api/settings`, `/api/jaw`. `tests/test_live_grasp_viewer.py` verifies native
+parity against `grasp_rollout` on sampled validation rows, live bottle-move
+re-grasping, and the HTTP/EGL smoke on popdesk.

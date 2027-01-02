@@ -1,0 +1,1042 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GL45 Live Grasp Policy</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080c11;
+      --bg-soft: #0d131b;
+      --panel: #111923;
+      --panel-2: #15202c;
+      --edge: #223141;
+      --edge-strong: #31465c;
+      --text: #e8f0f7;
+      --muted: #8fa3b5;
+      --faint: #607488;
+      --accent: #59e3b5;
+      --accent-2: #6cb6ff;
+      --amber: #ffbf69;
+      --red: #ff6b7a;
+      --green: #5ee39c;
+      --purple: #c792ea;
+      --shadow: 0 18px 50px rgba(0, 0, 0, .35);
+      --radius: 16px;
+      font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background:
+        radial-gradient(1100px 600px at 15% -10%, rgba(89, 227, 181, .10), transparent 60%),
+        radial-gradient(900px 600px at 100% 0%, rgba(108, 182, 255, .10), transparent 55%),
+        var(--bg);
+      color: var(--text);
+    }
+    button, select, input { font: inherit; }
+    button { color: inherit; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .app { max-width: 1500px; margin: 0 auto; padding: 16px 18px 32px; }
+    .topbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 2px 2px 14px; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 240px; }
+    .brand-mark {
+      width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
+      background: linear-gradient(145deg, rgba(89,227,181,.22), rgba(108,182,255,.16));
+      border: 1px solid rgba(89, 227, 181, .35); color: var(--accent);
+      box-shadow: inset 0 0 20px rgba(89,227,181,.08);
+    }
+    .brand-mark svg { width: 24px; height: 24px; }
+    h1 { margin: 0; font-size: 19px; letter-spacing: -.35px; font-weight: 700; }
+    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+    .top-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12.5px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px;
+      border: 1px solid var(--edge); border-radius: 999px; background: rgba(17, 25, 35, .8);
+      white-space: nowrap;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: 0 0 auto; }
+    .dot.ok { background: var(--green); box-shadow: 0 0 10px rgba(94, 227, 156, .65); }
+    .dot.warn { background: var(--amber); }
+    .dot.bad { background: var(--red); }
+    .workspace { display: grid; grid-template-columns: 332px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .sidebar { display: grid; gap: 12px; position: sticky; top: 12px; }
+    .card {
+      background: linear-gradient(180deg, rgba(21, 32, 44, .94), rgba(15, 23, 33, .94));
+      border: 1px solid var(--edge); border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .panel { padding: 14px 15px; }
+    .panel h2, .card-head h2 {
+      margin: 0 0 10px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .12em;
+      color: var(--muted); font-weight: 650;
+    }
+    .field { display: grid; gap: 6px; margin-bottom: 10px; }
+    .field:last-child { margin-bottom: 0; }
+    .field > span { color: var(--muted); font-size: 12px; }
+    .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .segmented.three { grid-template-columns: 1fr 1fr 1fr; }
+    .segmented button, .presets button, .btn-row button {
+      border: 1px solid var(--edge); background: #0b121a; border-radius: 10px;
+      padding: 8px 8px; cursor: pointer; transition: all .15s ease; text-align: center;
+      font-size: 12.5px;
+    }
+    .segmented button:hover:not(:disabled), .presets button:hover, .btn-row button:hover { border-color: var(--edge-strong); }
+    .segmented button.active {
+      border-color: rgba(89,227,181,.65); background: rgba(89,227,181,.10); color: #d9fff2;
+      box-shadow: inset 0 0 0 1px rgba(89,227,181,.14);
+    }
+    .segmented button:disabled { opacity: .42; cursor: not-allowed; }
+    .segmented button small { display: block; margin-top: 2px; color: var(--muted); font-size: 10.5px; }
+    .segmented button.active small { color: #a9f2db; }
+    .btn-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+    .btn-row.two { grid-template-columns: 1fr 1fr; }
+    .btn-row button.primary { background: var(--accent); border-color: var(--accent); color: #06271e; font-weight: 700; }
+    .btn-row button:disabled { opacity: .45; cursor: not-allowed; }
+    .check { display: flex; align-items: flex-start; gap: 8px; color: var(--muted); font-size: 12.5px; cursor: pointer; margin: 8px 0 4px; line-height: 1.35; }
+    .check input { margin: 2px 0 0; accent-color: var(--accent); width: 15px; height: 15px; flex: 0 0 auto; }
+    .hint { color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+    .hint.warn { color: var(--amber); }
+    .hint.good { color: var(--green); }
+    .run-button {
+      width: 100%; border: 0; border-radius: 11px; padding: 11px 12px; cursor: pointer; margin-top: 9px;
+      font-weight: 700; font-size: 13.5px; color: #06271e;
+      background: linear-gradient(135deg, #6cf0c3, #5cc8ff);
+      box-shadow: 0 10px 26px rgba(89, 227, 181, .18);
+      transition: transform .12s ease, filter .12s ease;
+    }
+    .run-button:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .slider-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 72px; align-items: center; gap: 8px; margin: 7px 0; }
+    .slider-row span { color: var(--muted); font-size: 12px; }
+    .slider-row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+    .slider-row strong { text-align: right; font-size: 12px; color: var(--text); }
+    .presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+    .presets button { padding: 6px 4px; font-size: 11.5px; color: var(--muted); }
+    .stage { display: grid; gap: 14px; min-width: 0; }
+    .viewport-card { overflow: hidden; }
+    .viewport-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-bottom: 1px solid var(--edge); flex-wrap: wrap;
+    }
+    .view-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .view-tabs button {
+      border: 1px solid var(--edge); background: #0b121a; border-radius: 9px;
+      padding: 6px 10px; cursor: pointer; font-size: 12px; transition: all .15s ease;
+    }
+    .view-tabs button:hover { border-color: var(--edge-strong); }
+    .view-tabs button.active {
+      border-color: rgba(89,227,181,.65); background: rgba(89,227,181,.10); color: #d9fff2;
+    }
+    .status-badge {
+      padding: 6px 13px; border-radius: 999px; border: 1px solid var(--edge);
+      font-size: 12.5px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+      color: var(--muted); background: rgba(8, 12, 17, .55);
+    }
+    .status-badge.approaching { color: #bcdcff; border-color: rgba(108,182,255,.55); background: rgba(108,182,255,.10); }
+    .status-badge.pinching { color: #ffe0b0; border-color: rgba(255,191,105,.55); background: rgba(255,191,105,.10); }
+    .status-badge.grasped { color: #8affc9; border-color: rgba(94,227,156,.6); background: rgba(94,227,156,.12); }
+    .status-badge.paused { color: #c7d5e2; border-color: var(--edge-strong); background: rgba(143,163,181,.10); }
+    .status-badge.unsafe { color: #ffb3bd; border-color: rgba(255,107,122,.6); background: rgba(255,107,122,.12); }
+    .viewport {
+      position: relative; aspect-ratio: 4 / 3; background: #04070a; overflow: hidden;
+      display: grid; place-items: center; width: 100%;
+      max-height: max(280px, calc(100dvh - 430px));
+      grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
+    }
+    #frame-img { width: 100%; height: 100%; object-fit: contain; display: none; }
+    #frame-img.visible { display: block; }
+    .viewport-empty {
+      position: absolute; inset: 0; display: grid; place-items: center; padding: 24px;
+      text-align: center; color: var(--muted);
+      background: radial-gradient(500px 260px at 50% 45%, rgba(89,227,181,.08), transparent 70%);
+    }
+    .viewport-empty[hidden] { display: none; }
+    .viewport-empty strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 6px; }
+    .overlay {
+      position: absolute; padding: 5px 8px; border-radius: 8px; background: rgba(5, 9, 13, .72);
+      border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(8px);
+      font-size: 12px; color: #eef7ff; pointer-events: none; font-variant-numeric: tabular-nums;
+    }
+    .overlay.top-left { top: 9px; left: 9px; }
+    .overlay.bottom-left { bottom: 9px; left: 9px; }
+    .overlay.bottom-right { bottom: 9px; right: 9px; color: var(--muted); }
+    .hold-strip { padding: 10px 13px 12px; border-top: 1px solid var(--edge); background: rgba(8, 12, 17, .25); }
+    .hold-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+    .hold-top span { color: var(--muted); font-size: 12px; }
+    .hold-top strong { font-size: 15px; }
+    .hold-bar { position: relative; height: 9px; border-radius: 999px; background: #071018; border: 1px solid var(--edge); overflow: hidden; }
+    .hold-fill { height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, #5cc8ff, #59e3b5); transition: width .08s linear; }
+    .hold-fill.full { background: linear-gradient(90deg, #59e3b5, #8affc9); }
+    .hold-sub { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 5px; color: var(--muted); font-size: 11.5px; }
+    .lower { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+    .pad-card, .telemetry-card { padding: 13px 14px 13px; min-width: 0; }
+    .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .card-head h2 { margin: 0; }
+    #table-pad { width: 100%; height: 326px; display: block; border-radius: 12px; border: 1px solid var(--edge); background: #070c12; cursor: crosshair; touch-action: none; }
+    .pad-legend { display: flex; flex-wrap: wrap; gap: 5px 13px; margin-top: 8px; color: var(--muted); font-size: 11.5px; }
+    .pad-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dotmark { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .dotmark.bottle { background: var(--amber); box-shadow: 0 0 7px rgba(255,191,105,.7); }
+    .dotmark.placed { border: 1.5px dashed var(--accent-2); background: transparent; }
+    .dotmark.grip { background: var(--accent); border-radius: 2px; transform: rotate(45deg); }
+    .swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+    .swatch.patch { background: rgba(89,227,181,.75); }
+    .pad-readout { margin-top: 6px; color: var(--muted); font-size: 12px; }
+    .tele-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .metric {
+      background: linear-gradient(180deg, rgba(21, 32, 44, .92), rgba(14, 22, 31, .92));
+      border: 1px solid var(--edge); border-radius: 12px; padding: 9px 10px; min-width: 0;
+    }
+    .metric span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+    .metric strong { display: block; margin-top: 3px; font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .metric small { display: block; margin-top: 2px; color: var(--faint); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metric small.good { color: var(--green); }
+    .metric small.warn { color: var(--amber); }
+    .metric small.bad { color: var(--red); }
+    .action-bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin-top: 10px; }
+    .action-col { display: grid; gap: 3px; justify-items: center; color: var(--faint); font-size: 9.5px; }
+    .action-track { position: relative; width: 100%; height: 42px; border: 1px solid var(--edge); border-radius: 6px; background: #080e15; overflow: hidden; }
+    .action-zero { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(143,163,181,.22); }
+    .action-fill { position: absolute; left: 2px; right: 2px; height: 0; border-radius: 3px; background: linear-gradient(90deg, #5cc8ff, #59e3b5); }
+    .action-fill.neg { background: linear-gradient(90deg, #ffbf69, #ff8fa3); }
+    #toast {
+      position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px);
+      max-width: min(92vw, 660px); padding: 10px 14px; border-radius: 11px;
+      border: 1px solid var(--edge-strong); background: #121c27; color: var(--text);
+      box-shadow: 0 16px 50px rgba(0,0,0,.45); opacity: 0; pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease; z-index: 50; font-size: 13px;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #toast.error { border-color: rgba(255,107,122,.55); background: #2a1419; color: #ffd9de; }
+    #toast.good { border-color: rgba(94,227,156,.5); background: #10241d; color: #d7ffec; }
+    @media (max-width: 1180px) {
+      .lower { grid-template-columns: 1fr; }
+      #table-pad { height: 300px; }
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar { position: static; order: 2; }
+      .app { padding: 12px 12px 28px; }
+    }
+    @media (max-width: 600px) {
+      .brand p { display: none; }
+      .tele-grid { grid-template-columns: 1fr 1fr; }
+      .btn-row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3h8M9 3v4.2L5.7 14a4.2 4.2 0 0 0 3.8 6h5a4.2 4.2 0 0 0 3.8-6L15 7.2V3"/>
+            <path d="M7.4 13h9.2M9.2 17.2h5.6"/>
+          </svg>
+        </div>
+        <div>
+          <h1>GL45 Live Grasp Policy</h1>
+          <p>Continuous Stage 2 FastSim MIT · BF16 mean actions · live bottle repositioning</p>
+        </div>
+      </div>
+      <div class="top-status">
+        <span class="pill" id="ckpt-pill"><span class="dot ok"></span><span id="ckpt-label">Checkpoint</span></span>
+        <span class="pill" id="rate-pill"><span class="dot" id="rate-dot"></span><span id="rate-label">Sim — Hz · Render — fps</span></span>
+        <span class="pill" id="run-pill"><span class="dot ok"></span><span id="run-label">Live</span></span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <section class="card panel">
+          <h2>Playback</h2>
+          <div class="btn-row" id="transport">
+            <button type="button" class="primary" id="play-btn" title="Play / Pause (Space)">⏸ Pause</button>
+            <button type="button" id="step10-btn" title="Step 10 ms (one policy decision)">+10 ms</button>
+            <button type="button" id="step50-btn" title="Step 50 ms (five policy decisions)">+50 ms</button>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <span>Speed</span>
+            <div class="segmented three" id="speed-seg">
+              <button type="button" data-speed="0.25">0.25×</button>
+              <button type="button" data-speed="0.5">0.5×</button>
+              <button type="button" data-speed="1" class="active">1×</button>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="auto-stop"><span>Auto-stop on 200-step horizon</span></label>
+        </section>
+
+        <section class="card panel">
+          <h2>Checkpoint</h2>
+          <div class="segmented" id="checkpoint-seg">
+            <button type="button" data-kind="best">Best<small id="best-meta">—</small></button>
+            <button type="button" data-kind="latest">Latest<small id="latest-meta">—</small></button>
+          </div>
+          <div class="hint" id="checkpoint-hint" style="margin-top:9px">Loading checkpoint metadata…</div>
+        </section>
+
+        <section class="card panel">
+          <h2>Bottle position</h2>
+          <label class="check"><input type="checkbox" id="reopen-jaw" checked><span>Re-open jaw on bottle move</span></label>
+          <div class="slider-row"><span>X</span><input id="x-slider" type="range" min="240" max="480" step="1" value="334" aria-label="Bottle X mm"><strong class="mono" id="x-val">334 mm</strong></div>
+          <div class="slider-row"><span>Y</span><input id="y-slider" type="range" min="-220" max="60" step="1" value="-39" aria-label="Bottle Y mm"><strong class="mono" id="y-val">-39 mm</strong></div>
+          <div class="presets" id="presets">
+            <button type="button" data-x="305" data-y="-145">Patch corner</button>
+            <button type="button" data-x="415" data-y="-145">Patch corner</button>
+            <button type="button" data-x="415" data-y="-15">Patch corner</button>
+            <button type="button" data-x="305" data-y="-15">Patch corner</button>
+            <button type="button" data-x="360" data-y="-80">Patch center</button>
+            <button type="button" data-x="334" data-y="-39">Nominal</button>
+          </div>
+          <div class="btn-row two" style="margin-top:9px">
+            <button type="button" id="random-patch-btn">Random in-patch</button>
+            <button type="button" id="open-jaw-btn">Open right jaw</button>
+          </div>
+        </section>
+
+        <section class="card panel">
+          <h2>Reset state</h2>
+          <div class="segmented three" id="reset-substage">
+            <button type="button" data-sub="approach" class="active">Approach</button>
+            <button type="button" data-sub="enveloping">Enveloping</button>
+            <button type="button" data-sub="any">Any</button>
+          </div>
+          <button type="button" class="run-button" id="reset-btn">Reset to random state</button>
+          <div class="hint" id="reset-hint" style="margin-top:8px">Loading reset catalog…</div>
+        </section>
+      </aside>
+
+      <section class="stage">
+        <div class="card viewport-card">
+          <div class="viewport-header">
+            <div class="view-tabs" id="view-tabs">
+              <button type="button" data-view="closeup" class="active" title="Overview camera override near the bottle">Grip close-up</button>
+              <button type="button" data-view="overview" title="Fixed workcell overview camera">Overview</button>
+              <button type="button" data-view="right_wrist" title="Calibrated right wrist camera">Right wrist</button>
+              <button type="button" data-view="all" title="Overview beside the four policy cameras">Overview + 4 Cams</button>
+            </div>
+            <div class="status-badge approaching" id="status-badge">Connecting…</div>
+          </div>
+          <div class="viewport" id="viewport">
+            <img id="frame-img" alt="Live EGL render of the FastSim world" draggable="false">
+            <div class="viewport-empty" id="viewport-empty">
+              <div><strong>Starting live policy…</strong>The GL45 policy is loaded and the first frame is rendering.</div>
+            </div>
+            <div class="overlay top-left" id="frame-time">t = 0.00 s · step 0</div>
+            <div class="overlay bottom-left" id="frame-forces">F1 — · F2 —</div>
+            <div class="overlay bottom-right" id="frame-rate">sim — Hz · render — fps</div>
+          </div>
+          <div class="hold-strip">
+            <div class="hold-top"><span>Continuous hold</span><strong id="hold-pct">0%</strong></div>
+            <div class="hold-bar"><div class="hold-fill" id="hold-fill"></div></div>
+            <div class="hold-sub"><span id="hold-ms">0 / 500 ms</span><span id="hold-longest">Longest hold: 0 ms</span></div>
+          </div>
+        </div>
+
+        <div class="lower">
+          <div class="card pad-card">
+            <div class="card-head">
+              <h2>Interactive table pad</h2>
+              <span class="hint">Click or drag to move the bottle live</span>
+            </div>
+            <canvas id="table-pad" aria-label="Top-down table pad"></canvas>
+            <div class="pad-legend">
+              <span><i class="dotmark bottle"></i>Bottle</span>
+              <span><i class="dotmark placed"></i>Placed target</span>
+              <span><i class="dotmark grip"></i>Right grip pads</span>
+              <span><i class="swatch patch"></i>Trained init patch</span>
+            </div>
+            <div class="pad-readout mono" id="pad-readout">x — · y —</div>
+          </div>
+
+          <div class="card telemetry-card">
+            <div class="card-head">
+              <h2>Live telemetry</h2>
+              <span class="hint" id="tele-sub">—</span>
+            </div>
+            <div class="tele-grid">
+              <div class="metric"><span>Status</span><strong id="m-status">—</strong><small id="m-status-sub">—</small></div>
+              <div class="metric"><span>Right pads F1 / F2</span><strong id="m-forces">—</strong><small>Bilateral normal forces (N)</small></div>
+              <div class="metric"><span>Hold</span><strong id="m-hold">—</strong><small id="m-hold-sub">0 / 500 ms</small></div>
+              <div class="metric"><span>Bottle x, y</span><strong id="m-bxy">—</strong><small id="m-place">—</small></div>
+              <div class="metric"><span>Bottle z / tilt</span><strong id="m-bzt">—</strong><small>COM height · tilt from vertical</small></div>
+              <div class="metric"><span>Penetration</span><strong id="m-pen">—</strong><small id="m-peak">Peak force —</small></div>
+              <div class="metric"><span>Right jaw travel</span><strong id="m-jaw">—</strong><small id="m-jaw-t">Target —</small></div>
+              <div class="metric"><span>Episode</span><strong id="m-ep">—</strong><small id="m-ckpt">—</small></div>
+            </div>
+            <div class="action-bars" id="action-bars"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      const fmt = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : Number(v).toFixed(d);
+      const fmtInt = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : String(Math.round(Number(v)));
+
+      const state = {
+        meta: null,
+        status: null,
+        view: "closeup",
+        playing: true,
+        dragging: false,
+        dragTarget: null,
+        localTarget: null,
+        resetSub: "approach",
+        frameBusy: false,
+        frameTimer: 0,
+        statusTimer: 0,
+        lastFrameAt: 0,
+        toastTimer: 0,
+        bottlePending: null,
+        bottleInflight: false,
+        bottleLastSent: 0,
+        bottleTimer: 0,
+        actionBarsBuilt: false,
+        pollError: false,
+        closed: false,
+      };
+
+      const TABLE = { x_min: 0.24, x_max: 0.48, y_min: -0.22, y_max: 0.06 };
+      const PATCH = { x_min: 0.30, x_max: 0.42, y_min: -0.15, y_max: -0.01 };
+      const NOMINAL = [0.334, -0.039];
+
+      function toast(message, kind = "") {
+        const el = $("#toast");
+        el.textContent = String(message);
+        el.className = "show" + (kind ? " " + kind : "");
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => { el.className = ""; }, kind === "error" ? 6000 : 3600);
+      }
+
+      async function fetchJSON(url, options) {
+        const res = await fetch(url, options);
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (_) { data = null; }
+        if (!res.ok) {
+          const message = data && data.error ? data.error : (text || `${res.status} ${res.statusText}`);
+          throw new Error(message);
+        }
+        return data;
+      }
+
+      async function postJSON(url, body) {
+        return fetchJSON(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body || {}),
+        });
+      }
+
+      function statusClass(label) {
+        const key = String(label || "").toLowerCase();
+        if (key.startsWith("grasped")) return "grasped";
+        if (key.startsWith("pinch")) return "pinching";
+        if (key.startsWith("paused")) return "paused";
+        if (key.startsWith("unsafe")) return "unsafe";
+        return "approaching";
+      }
+
+      function statusText(st) {
+        const base = st.status || "Approaching";
+        if (base === "Grasped") return "Grasped (≥500 ms)";
+        return base;
+      }
+
+      // -- metadata ---------------------------------------------------------
+
+      async function loadMeta() {
+        const meta = await fetchJSON("/api/meta");
+        state.meta = meta;
+        if (meta.table) Object.assign(TABLE, meta.table);
+        if (meta.init_patch) Object.assign(PATCH, meta.init_patch);
+        const best = meta.checkpoints && meta.checkpoints.best ? meta.checkpoints.best : {};
+        const latest = meta.checkpoints && meta.checkpoints.latest ? meta.checkpoints.latest : {};
+        const bestBtn = $('#checkpoint-seg button[data-kind="best"]');
+        const latestBtn = $('#checkpoint-seg button[data-kind="latest"]');
+        bestBtn.disabled = !best.available;
+        latestBtn.disabled = !latest.available;
+        $("#best-meta").textContent = best.available ? `iter ${best.iteration}` : "n/a";
+        $("#latest-meta").textContent = latest.available ? `iter ${latest.iteration}` : "n/a";
+        const active = meta.default_checkpoint || "best";
+        $$("#checkpoint-seg button").forEach((b) => b.classList.toggle("active", b.dataset.kind === active));
+        const info = meta.checkpoints && meta.checkpoints[active];
+        $("#checkpoint-hint").textContent = info && info.available
+          ? `iter ${info.iteration} · sha ${info.sha256_prefix} · read-only snapshot`
+          : "Checkpoint metadata unavailable.";
+        $("#checkpoint-hint").className = "hint" + (info && info.available ? "" : " warn");
+        if (meta.reset) {
+          $("#reset-hint").textContent = `${meta.reset.count} rows from ${meta.reset.source} (${meta.reset.approach} approach · ${meta.reset.enveloping} enveloping)`;
+        }
+        if (meta.views && meta.views.length) {
+          // Keep the default close-up view active; server validates the rest.
+        }
+        buildActionBars();
+        drawPad();
+      }
+
+      // -- action bars ------------------------------------------------------
+
+      function buildActionBars() {
+        if (state.actionBarsBuilt) return;
+        const host = $("#action-bars");
+        host.innerHTML = "";
+        for (let i = 0; i < 8; i += 1) {
+          const col = document.createElement("div");
+          col.className = "action-col";
+          const track = document.createElement("div");
+          track.className = "action-track";
+          const zero = document.createElement("div");
+          zero.className = "action-zero";
+          const fill = document.createElement("div");
+          fill.className = "action-fill";
+          fill.dataset.idx = String(i);
+          track.append(zero, fill);
+          const label = document.createElement("span");
+          label.textContent = i === 7 ? "jaw" : `a${i + 1}`;
+          col.append(track, label);
+          host.append(col);
+        }
+        state.actionBarsBuilt = true;
+      }
+
+      function updateActionBars(actions) {
+        if (!Array.isArray(actions) || actions.length < 8) return;
+        const fills = $$("#action-bars .action-fill");
+        fills.forEach((fill, i) => {
+          const v = clamp(Number(actions[i]) || 0, -1, 1);
+          const half = Math.abs(v) * 50;
+          fill.classList.toggle("neg", v < 0);
+          fill.style.height = `${half}%`;
+          fill.style.top = v >= 0 ? `${50 - half}%` : "50%";
+        });
+      }
+
+      // -- table pad --------------------------------------------------------
+
+      function padGeometry(width, height) {
+        const padL = 42, padR = 14, padT = 14, padB = 28;
+        const w = Math.max(10, width - padL - padR);
+        const h = Math.max(10, height - padT - padB);
+        return { left: padL, top: padT, w, h };
+      }
+
+      function worldToPad(x, y, geom) {
+        const px = geom.left + (x - TABLE.x_min) / (TABLE.x_max - TABLE.x_min) * geom.w;
+        const py = geom.top + (TABLE.y_max - y) / (TABLE.y_max - TABLE.y_min) * geom.h;
+        return [px, py];
+      }
+
+      function padToWorld(px, py, geom) {
+        const x = TABLE.x_min + (px - geom.left) / geom.w * (TABLE.x_max - TABLE.x_min);
+        const y = TABLE.y_max - (py - geom.top) / geom.h * (TABLE.y_max - TABLE.y_min);
+        return [x, y];
+      }
+
+      function drawPad() {
+        const canvas = $("#table-pad");
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) return;
+        const dpr = window.devicePixelRatio || 1;
+        const cw = Math.round(rect.width * dpr), ch = Math.round(rect.height * dpr);
+        if (canvas.width !== cw || canvas.height !== ch) {
+          canvas.width = cw;
+          canvas.height = ch;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const W = rect.width, H = rect.height;
+        ctx.clearRect(0, 0, W, H);
+        const geom = padGeometry(W, H);
+
+        // Table surface.
+        ctx.fillStyle = "#0a121b";
+        ctx.fillRect(geom.left, geom.top, geom.w, geom.h);
+        ctx.strokeStyle = "#2a3c50";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(geom.left + 0.5, geom.top + 0.5, geom.w - 1, geom.h - 1);
+
+        // 20 mm grid.
+        ctx.strokeStyle = "rgba(143,163,181,.12)";
+        ctx.fillStyle = "#607488";
+        ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (let xm = 240; xm <= 480; xm += 20) {
+          const [px] = worldToPad(xm / 1000, TABLE.y_max, geom);
+          ctx.beginPath(); ctx.moveTo(px, geom.top); ctx.lineTo(px, geom.top + geom.h); ctx.stroke();
+          if (xm % 40 === 0) ctx.fillText(String(xm), px, geom.top + geom.h + 5);
+        }
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let ym = -220; ym <= 60; ym += 20) {
+          const [, py] = worldToPad(TABLE.x_min, ym / 1000, geom);
+          ctx.beginPath(); ctx.moveTo(geom.left, py); ctx.lineTo(geom.left + geom.w, py); ctx.stroke();
+          if (ym % 40 === 0) ctx.fillText(String(ym), geom.left - 5, py);
+        }
+        ctx.save();
+        ctx.translate(11, geom.top + geom.h / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#607488";
+        ctx.fillText("table y (mm)", 0, 0);
+        ctx.restore();
+        ctx.fillStyle = "#607488";
+        ctx.textAlign = "center";
+        ctx.fillText("table x (mm)", geom.left + geom.w / 2, H - 11);
+
+        // Trained init patch.
+        const [px0, py0] = worldToPad(PATCH.x_min, PATCH.y_max, geom);
+        const [px1, py1] = worldToPad(PATCH.x_max, PATCH.y_min, geom);
+        ctx.fillStyle = "rgba(89,227,181,.10)";
+        ctx.fillRect(px0, py0, px1 - px0, py1 - py0);
+        ctx.strokeStyle = "rgba(89,227,181,.62)";
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(px0 + 0.5, py0 + 0.5, px1 - px0 - 1, py1 - py0 - 1);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(137,242,208,.88)";
+        ctx.font = "10.5px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText("trained init patch", px0 + 7, py0 + 5);
+
+        const st = state.status;
+        const placed = state.localTarget || (st ? st.placed : null);
+        const bottle = st ? st.bottle : null;
+        const grip = st ? st.grip : null;
+
+        // Placed / requested target marker.
+        if (placed) {
+          const [tx, ty] = worldToPad(placed.x, placed.y, geom);
+          ctx.strokeStyle = "#6cb6ff";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.arc(tx, ty, 8, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.moveTo(tx - 11, ty); ctx.lineTo(tx + 11, ty);
+          ctx.moveTo(tx, ty - 11); ctx.lineTo(tx, ty + 11); ctx.stroke();
+        }
+
+        // Live bottle (28 mm glass radius to scale).
+        if (bottle) {
+          const [bx, by] = worldToPad(bottle.x, bottle.y, geom);
+          const r = Math.max(5, 0.028 / (TABLE.x_max - TABLE.x_min) * geom.w);
+          const inPatch = bottle.in_patch;
+          ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2);
+          ctx.fillStyle = inPatch ? "rgba(255,191,105,.28)" : "rgba(255,107,122,.24)";
+          ctx.fill();
+          ctx.strokeStyle = inPatch ? "#ffbf69" : "#ff6b7a";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.beginPath(); ctx.arc(bx, by, 2.4, 0, Math.PI * 2);
+          ctx.fillStyle = inPatch ? "#ffe1b0" : "#ffb3bd";
+          ctx.fill();
+        }
+
+        // Right gripper pad midpoint.
+        if (grip) {
+          const [gx, gy] = worldToPad(grip.x, grip.y, geom);
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = "#59e3b5";
+          ctx.strokeStyle = "#06271e";
+          ctx.lineWidth = 1;
+          ctx.fillRect(-4.5, -4.5, 9, 9);
+          ctx.strokeRect(-4.5, -4.5, 9, 9);
+          ctx.restore();
+          ctx.beginPath(); ctx.arc(gx, gy, 9, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(89,227,181,.45)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      function clampWorld(x, y) {
+        return [
+          clamp(Math.round(x * 1000) / 1000, TABLE.x_min, TABLE.x_max),
+          clamp(Math.round(y * 1000) / 1000, TABLE.y_min, TABLE.y_max),
+        ];
+      }
+
+      function updateSliderLabels(xMm, yMm) {
+        const xs = $("#x-slider"), ys = $("#y-slider");
+        if (document.activeElement !== xs) xs.value = String(Math.round(xMm));
+        if (document.activeElement !== ys) ys.value = String(Math.round(yMm));
+        $("#x-val").textContent = `${Math.round(xMm)} mm`;
+        $("#y-val").textContent = `${Math.round(yMm)} mm`;
+      }
+
+      function setLocalTarget(x, y) {
+        const [cx, cy] = clampWorld(x, y);
+        state.localTarget = { x: cx, y: cy };
+        updateSliderLabels(cx * 1000, cy * 1000);
+        drawPad();
+        return [cx, cy];
+      }
+
+      function queueBottleMove(x, y, { immediate = false } = {}) {
+        const [cx, cy] = setLocalTarget(x, y);
+        state.bottlePending = { x: cx, y: cy };
+        flushBottle(immediate);
+      }
+
+      function flushBottle(immediate) {
+        if (state.bottleInflight || !state.bottlePending) return;
+        const now = performance.now();
+        const minGap = 45;
+        if (!immediate && now - state.bottleLastSent < minGap) {
+          if (!state.bottleTimer) {
+            state.bottleTimer = setTimeout(() => {
+              state.bottleTimer = 0;
+              flushBottle(true);
+            }, minGap - (now - state.bottleLastSent));
+          }
+          return;
+        }
+        const payload = state.bottlePending;
+        state.bottlePending = null;
+        state.bottleInflight = true;
+        state.bottleLastSent = now;
+        postJSON("/api/bottle", payload).then((st) => {
+          state.bottleInflight = false;
+          if (!state.bottlePending) state.localTarget = null;
+          if (st) applyStatus(st);
+          if (state.bottlePending) flushBottle(false);
+        }).catch((err) => {
+          state.bottleInflight = false;
+          toast(err.message, "error");
+          if (state.bottlePending) flushBottle(false);
+        });
+      }
+
+      function setupPad() {
+        const canvas = $("#table-pad");
+        const eventWorld = (ev) => {
+          const rect = canvas.getBoundingClientRect();
+          const geom = padGeometry(rect.width, rect.height);
+          const [x, y] = padToWorld(ev.clientX - rect.left, ev.clientY - rect.top, geom);
+          return clampWorld(x, y);
+        };
+        canvas.addEventListener("pointerdown", (ev) => {
+          if (ev.button !== undefined && ev.button !== 0) return;
+          ev.preventDefault();
+          canvas.setPointerCapture(ev.pointerId);
+          state.dragging = true;
+          const [x, y] = eventWorld(ev);
+          queueBottleMove(x, y, { immediate: true });
+        });
+        canvas.addEventListener("pointermove", (ev) => {
+          const [x, y] = eventWorld(ev);
+          $("#pad-readout").textContent = `x ${Math.round(x * 1000)} mm · y ${Math.round(y * 1000)} mm`;
+          if (state.dragging) queueBottleMove(x, y, { immediate: false });
+        });
+        const endDrag = (ev) => {
+          if (!state.dragging) return;
+          state.dragging = false;
+          try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+          if (state.bottlePending) flushBottle(true);
+        };
+        canvas.addEventListener("pointerup", endDrag);
+        canvas.addEventListener("pointercancel", endDrag);
+        canvas.addEventListener("pointerleave", () => {
+          if (!state.dragging) {
+            const st = state.status;
+            $("#pad-readout").textContent = st
+              ? `bottle x ${fmt(st.bottle.x_mm, 0)} mm · y ${fmt(st.bottle.y_mm, 0)} mm`
+              : "x — · y —";
+          }
+        });
+      }
+
+      // -- status rendering -------------------------------------------------
+
+      function applyStatus(st) {
+        if (!st) return;
+        state.status = st;
+        state.playing = Boolean(st.playing);
+        const label = statusText(st);
+        const badge = $("#status-badge");
+        badge.textContent = label;
+        badge.className = "status-badge " + statusClass(st.status);
+        $("#play-btn").textContent = st.playing ? "⏸ Pause" : "▶ Play";
+        $("#play-btn").classList.toggle("primary", true);
+
+        const ckpt = st.checkpoint || {};
+        $("#ckpt-label").textContent = `Checkpoint: ${String(ckpt.kind || "best").toUpperCase()} · iter ${fmtInt(ckpt.iteration)}`;
+        const rateLabel = `Sim ${fmt(st.sim_hz, 0)} Hz · Render ${fmt(st.render_fps, 0)} fps`;
+        $("#rate-label").textContent = rateLabel;
+        $("#frame-rate").textContent = rateLabel;
+        $("#rate-dot").className = "dot " + (st.playing ? "ok" : "warn");
+
+        $("#frame-time").textContent = `t = ${fmt(st.time_ms / 1000, 2)} s · step ${fmtInt(st.step)}`;
+        $("#frame-forces").textContent = `F1 ${fmt(st.f1_n, 2)} N · F2 ${fmt(st.f2_n, 2)} N · tilt ${fmt(st.bottle.tilt_deg, 2)}°`;
+
+        const holdPct = clamp(Number(st.hold_progress) || 0, 0, 1);
+        $("#hold-pct").textContent = `${Math.round(holdPct * 100)}%`;
+        const fill = $("#hold-fill");
+        fill.style.width = `${holdPct * 100}%`;
+        fill.classList.toggle("full", st.hold_ticks >= 250);
+        $("#hold-ms").textContent = `${fmt(st.hold_ms, 0)} / 500 ms`;
+        $("#hold-longest").textContent = `Longest hold: ${fmt(st.longest_hold_ms, 0)} ms`;
+
+        const statusSub = st.unsafe
+          ? "Move the bottle or reset to clear"
+          : (st.bilateral ? "Bilateral contact seen" : `${st.substage_name} · reset ${st.reset_id ?? "—"}`);
+        $("#m-status").textContent = label;
+        $("#m-status-sub").textContent = statusSub;
+        $("#m-forces").textContent = `${fmt(st.f1_n, 2)} / ${fmt(st.f2_n, 2)} N`;
+        $("#m-hold").textContent = `${fmt(st.hold_ms, 0)} ms`;
+        $("#m-hold-sub").textContent = `${fmt(st.hold_ms, 0)} / 500 ms · longest ${fmt(st.longest_hold_ms, 0)} ms`;
+        $("#m-bxy").textContent = `${fmt(st.bottle.x_mm, 1)}, ${fmt(st.bottle.y_mm, 1)} mm`;
+        const placeEl = $("#m-place");
+        placeEl.textContent = st.bottle.in_patch
+          ? `In-patch · placed ${fmt(st.placed.x_mm, 0)}, ${fmt(st.placed.y_mm, 0)} mm`
+          : `Out of patch (OOD) · placed ${fmt(st.placed.x_mm, 0)}, ${fmt(st.placed.y_mm, 0)} mm`;
+        placeEl.className = st.bottle.in_patch ? "good" : "warn";
+        $("#m-bzt").textContent = `${fmt(st.bottle.z_mm, 1)} mm · ${fmt(st.bottle.tilt_deg, 2)}°`;
+        $("#m-pen").textContent = `${fmt(st.penetration_mm, 3)} mm`;
+        $("#m-peak").textContent = `Peak force ${fmt(st.peak_force_n, 2)} N · depth ${fmt(st.peak_depth_mm, 3)} mm`;
+        $("#m-jaw").textContent = `${fmt(st.jaw_travel_mm, 2)} mm`;
+        $("#m-jaw-t").textContent = `Target ${fmt(st.jaw_target_mm, 2)} mm`;
+        $("#m-ep").textContent = `#${fmtInt(st.step)} · ${fmt(st.time_ms, 0)} ms`;
+        $("#m-ckpt").textContent = `age ${fmtInt(st.age)}/200 · ${st.substage_name} · reset ${st.reset_id ?? "—"}`;
+        $("#tele-sub").textContent = `step ${fmtInt(st.step)} · ${st.substage_name}`;
+
+        // Keep controls in sync unless the user is actively changing them.
+        if (document.activeElement !== $("#auto-stop")) $("#auto-stop").checked = Boolean(st.auto_stop);
+        if (document.activeElement !== $("#reopen-jaw")) $("#reopen-jaw").checked = Boolean(st.reopen_on_move);
+        $$("#speed-seg button").forEach((b) => {
+          b.classList.toggle("active", Math.abs(Number(b.dataset.speed) - Number(st.speed)) < 1e-6);
+        });
+        if (!state.dragging && !state.localTarget && !state.bottleInflight && !state.bottlePending) {
+          updateSliderLabels(st.placed.x_mm, st.placed.y_mm);
+        }
+        $("#pad-readout").textContent = `bottle x ${fmt(st.bottle.x_mm, 0)} mm · y ${fmt(st.bottle.y_mm, 0)} mm`;
+        updateActionBars(st.action);
+        drawPad();
+      }
+
+      // -- loops ------------------------------------------------------------
+
+      async function frameLoop() {
+        if (state.closed) return;
+        clearTimeout(state.frameTimer);
+        if (!state.frameBusy) {
+          const playing = state.playing;
+          const interval = playing ? 45 : 220;
+          const now = performance.now();
+          if (now - state.lastFrameAt >= interval - 8) {
+            state.frameBusy = true;
+            try {
+              const res = await fetch(`/api/frame?view=${encodeURIComponent(state.view)}&t=${Date.now()}`, { cache: "no-store" });
+              if (res.ok) {
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const img = $("#frame-img");
+                const old = img.dataset.url;
+                img.src = url;
+                img.dataset.url = url;
+                img.classList.add("visible");
+                $("#viewport-empty").hidden = true;
+                if (old) URL.revokeObjectURL(old);
+                state.lastFrameAt = performance.now();
+              }
+            } catch (_) { /* transient loopback hiccup */ }
+            state.frameBusy = false;
+          }
+        }
+        state.frameTimer = setTimeout(frameLoop, 22);
+      }
+
+      function requestFrameNow() {
+        state.lastFrameAt = 0;
+      }
+
+      async function pollStatus() {
+        if (state.closed) return;
+        clearTimeout(state.statusTimer);
+        try {
+          const st = await fetchJSON("/api/status");
+          state.pollError = false;
+          applyStatus(st);
+        } catch (err) {
+          if (!state.pollError) {
+            state.pollError = true;
+            toast(`status: ${err.message}`, "error");
+          }
+        }
+        state.statusTimer = setTimeout(pollStatus, state.playing ? 140 : 420);
+      }
+
+      // -- controls ---------------------------------------------------------
+
+      function setupControls() {
+        $("#play-btn").addEventListener("click", async () => {
+          try {
+            const st = await postJSON("/api/play", { playing: !state.playing });
+            applyStatus(st);
+            requestFrameNow();
+          } catch (err) { toast(err.message, "error"); }
+        });
+        const stepBy = async (ms) => {
+          try {
+            const st = await postJSON("/api/step", { ms, pause: true });
+            applyStatus(st);
+            requestFrameNow();
+          } catch (err) { toast(err.message, "error"); }
+        };
+        $("#step10-btn").addEventListener("click", () => stepBy(10));
+        $("#step50-btn").addEventListener("click", () => stepBy(50));
+
+        $$("#speed-seg button").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              const st = await postJSON("/api/settings", { speed: Number(btn.dataset.speed) });
+              applyStatus(st);
+            } catch (err) { toast(err.message, "error"); }
+          });
+        });
+
+        $("#auto-stop").addEventListener("change", async (ev) => {
+          try {
+            const st = await postJSON("/api/settings", { auto_stop: ev.target.checked });
+            applyStatus(st);
+          } catch (err) { toast(err.message, "error"); }
+        });
+        $("#reopen-jaw").addEventListener("change", async (ev) => {
+          try {
+            const st = await postJSON("/api/settings", { reopen_on_move: ev.target.checked });
+            applyStatus(st);
+          } catch (err) { toast(err.message, "error"); }
+        });
+
+        $$("#checkpoint-seg button").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            if (btn.disabled) return;
+            try {
+              const res = await postJSON("/api/checkpoint", { kind: btn.dataset.kind });
+              $$("#checkpoint-seg button").forEach((b) => b.classList.toggle("active", b === btn));
+              const info = res.checkpoint || {};
+              $("#checkpoint-hint").textContent = `iter ${info.iteration} · sha ${info.sha256_prefix} · switched live`;
+              $("#checkpoint-hint").className = "hint good";
+              if (res.status) applyStatus(res.status);
+              requestFrameNow();
+              toast(`Checkpoint switched to ${btn.dataset.kind} (iter ${info.iteration})`, "good");
+            } catch (err) { toast(err.message, "error"); }
+          });
+        });
+
+        $$("#view-tabs button").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.view = btn.dataset.view;
+            $$("#view-tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+            requestFrameNow();
+          });
+        });
+
+        const bindSlider = (slider, axis) => {
+          slider.addEventListener("input", () => {
+            const xMm = Number($("#x-slider").value);
+            const yMm = Number($("#y-slider").value);
+            queueBottleMove(xMm / 1000, yMm / 1000, { immediate: false });
+          });
+          slider.addEventListener("change", () => {
+            const xMm = Number($("#x-slider").value);
+            const yMm = Number($("#y-slider").value);
+            queueBottleMove(xMm / 1000, yMm / 1000, { immediate: true });
+          });
+        };
+        bindSlider($("#x-slider"), "x");
+        bindSlider($("#y-slider"), "y");
+
+        $$("#presets button").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            queueBottleMove(Number(btn.dataset.x) / 1000, Number(btn.dataset.y) / 1000, { immediate: true });
+          });
+        });
+
+        $("#random-patch-btn").addEventListener("click", () => {
+          const x = PATCH.x_min + 0.008 + Math.random() * (PATCH.x_max - PATCH.x_min - 0.016);
+          const y = PATCH.y_min + 0.008 + Math.random() * (PATCH.y_max - PATCH.y_min - 0.016);
+          queueBottleMove(x, y, { immediate: true });
+        });
+
+        $("#open-jaw-btn").addEventListener("click", async () => {
+          try {
+            const st = await postJSON("/api/jaw", { open: true });
+            applyStatus(st);
+            requestFrameNow();
+          } catch (err) { toast(err.message, "error"); }
+        });
+
+        $$("#reset-substage button").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.resetSub = btn.dataset.sub;
+            $$("#reset-substage button").forEach((b) => b.classList.toggle("active", b === btn));
+          });
+        });
+
+        $("#reset-btn").addEventListener("click", async () => {
+          try {
+            const st = await postJSON("/api/reset", { substage: state.resetSub });
+            state.localTarget = null;
+            applyStatus(st);
+            requestFrameNow();
+            toast(`Reset to ${st.substage_name} row ${st.reset_id}`, "good");
+          } catch (err) { toast(err.message, "error"); }
+        });
+
+        window.addEventListener("keydown", (ev) => {
+          if (ev.target && ["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName)) return;
+          if (ev.code === "Space") {
+            ev.preventDefault();
+            $("#play-btn").click();
+          } else if (ev.code === "ArrowRight") {
+            ev.preventDefault();
+            $("#step10-btn").click();
+          }
+        });
+        window.addEventListener("resize", () => drawPad());
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) {
+            requestFrameNow();
+            pollStatus();
+          }
+        });
+      }
+
+      async function boot() {
+        setupPad();
+        setupControls();
+        try {
+          await loadMeta();
+          const st = await fetchJSON("/api/status");
+          applyStatus(st);
+        } catch (err) {
+          toast(`startup: ${err.message}`, "error");
+        }
+        frameLoop();
+        pollStatus();
+      }
+
+      window.addEventListener("beforeunload", () => { state.closed = true; });
+      boot();
+    })();
+  </script>
+</body>
+</html>
