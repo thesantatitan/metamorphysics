@@ -14,15 +14,16 @@ inline void require(bool ok, const char *msg) {
         throw std::runtime_error(msg);
 }
 
-inline MmpPpoConfig config(int n, int t, int width, std::string precision) {
+inline MmpPpoConfig config(int n, int t, int width, std::string precision,
+                           int obs = OBS, int actions = ACTIONS) {
     auto c = mmp_ppo_config_default();
     c.num_envs = n;
     c.num_steps_per_env = t;
-    c.obs_actor_dim = OBS;
+    c.obs_actor_dim = obs;
     c.obs_critic_dim = 0;
-    c.act_dim = ACTIONS;
-    auto dims = mmp_ppo_buffer_dims(OBS, 0, ACTIONS);
-    require(dims.obs_row == OBS && dims.act_row == ACTION_ROW, "mmp_ppo buffer ABI");
+    c.act_dim = actions;
+    auto dims = mmp_ppo_buffer_dims(obs, 0, actions);
+    require(dims.obs_row == obs && (actions != ACTIONS || dims.act_row == ACTION_ROW), "mmp_ppo buffer ABI");
     c.num_actor_hidden = c.num_critic_hidden = 2;
     for (int j = 0; j < 2; j++)
         c.actor_hidden[j] = c.critic_hidden[j] = width;
@@ -45,16 +46,17 @@ inline MmpPpoConfig config(int n, int t, int width, std::string precision) {
 // of the actor bias is the state-independent standard deviation.
 struct Layout {
     long long offsets[12];
-    int width;
-    Layout(Net &net, const MmpPpoConfig &cfg) : width(cfg.actor_hidden[0]) {
+    int width, obs, actions;
+    Layout(Net &net, const MmpPpoConfig &cfg) : width(cfg.actor_hidden[0]),
+        obs(cfg.obs_actor_dim), actions(cfg.act_dim) {
         int d[16];
         mmp_ppo_dims(net.handle(), d);
-        require(d[7] == cfg.bf16 && d[9] == 2 * ACTIONS && d[3] == ACTIONS &&
+        require(d[1] == obs && d[7] == cfg.bf16 && d[9] == 2 * actions && d[3] == actions &&
                     mmp_ppo_layout(net.handle(), offsets) == 12,
                 "unexpected learner layout/precision");
     }
-    int rows(int l) const { return l % 3 == 0 ? OBS : width; }
-    int cols(int l) const { return l == 2 ? 2 * ACTIONS : l == 5 ? 1 : width; }
+    int rows(int l) const { return l % 3 == 0 ? obs : width; }
+    int cols(int l) const { return l == 2 ? 2 * actions : l == 5 ? 1 : width; }
     int w(int l) const { return offsets[2 * l]; }
     int b(int l) const { return offsets[2 * l + 1]; }
     Vec initial(int size, unsigned seed) const {
@@ -63,13 +65,13 @@ struct Layout {
         for (int l = 0; l < 6; l++) {
             float scale = 1.f / sqrtf(rows(l));
             std::uniform_real_distribution<float> draw(-scale, scale);
-            for (int j = 0; j < (l == 2 ? ACTIONS : cols(l)); j++) {
+            for (int j = 0; j < (l == 2 ? actions : cols(l)); j++) {
                 for (int k = 0; k < rows(l); k++)
                     p[w(l) + k * cols(l) + j] = draw(gen);
                 p[b(l) + j] = draw(gen);
             }
         }
-        std::fill_n(p.begin() + b(2) + ACTIONS, ACTIONS, .7f);
+        std::fill_n(p.begin() + b(2) + actions, actions, .7f);
         return p;
     }
 };
@@ -81,20 +83,25 @@ struct State {
         return p == other.p && m == other.m && v == other.v && norm == other.norm && count == other.count &&
                step_lr[0] == other.step_lr[0] && step_lr[1] == other.step_lr[1];
     }
-    explicit State(Net &net) : p(net.get_params()), m(p.size()), v(p.size()), norm(3 * OBS) {
+    explicit State(Net &net) : p(net.get_params()), m(p.size()), v(p.size()), norm() {
+        int dims[16];
+        mmp_ppo_dims(net.handle(), dims);
+        norm.resize(3 * dims[0]);
         require(mmp_ppo_get_optim(net.handle(), m.data(), v.data(), step_lr) &&
                     mmp_ppo_get_norm(net.handle(), norm.data(), &count),
                 "learner export");
     }
     void restore(Net &net) const {
-        require(p.size() == size_t(net.num_params()), "state size");
+        int dims[16];
+        mmp_ppo_dims(net.handle(), dims);
+        require(norm.size() == size_t(3 * dims[0]) && p.size() == size_t(net.num_params()), "state size");
         net.set_params(p);
         require(mmp_ppo_set_optim(net.handle(), m.data(), v.data(), step_lr) &&
                     mmp_ppo_set_norm(net.handle(), norm.data(), &count),
                 "learner restore");
     }
     void widen(const Layout &src, const Layout &dest, int size, unsigned seed) {
-        require(src.width < dest.width, "invalid growth");
+        require(src.obs == dest.obs && src.actions == dest.actions && src.width < dest.width, "invalid growth");
         Vec enlarged = dest.initial(size, seed);
         auto transfer = [&](Vec &old, Vec new_data) {
             for (int l = 0; l < 6; l++) {

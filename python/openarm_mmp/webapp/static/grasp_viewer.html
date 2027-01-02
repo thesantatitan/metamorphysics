@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GL45 Grasp Rollouts</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080c11;
+      --bg-soft: #0d131b;
+      --panel: #111923;
+      --panel-2: #15202c;
+      --edge: #223141;
+      --edge-strong: #31465c;
+      --text: #e8f0f7;
+      --muted: #8fa3b5;
+      --faint: #607488;
+      --accent: #59e3b5;
+      --accent-2: #6cb6ff;
+      --amber: #ffbf69;
+      --red: #ff6b7a;
+      --green: #5ee39c;
+      --purple: #c792ea;
+      --shadow: 0 18px 50px rgba(0, 0, 0, .35);
+      --radius: 16px;
+      font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      background:
+        radial-gradient(1100px 600px at 15% -10%, rgba(89, 227, 181, .10), transparent 60%),
+        radial-gradient(900px 600px at 100% 0%, rgba(108, 182, 255, .10), transparent 55%),
+        var(--bg);
+      color: var(--text);
+    }
+    button, select, input { font: inherit; }
+    button { color: inherit; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .app { max-width: 1540px; margin: 0 auto; padding: 18px 20px 36px; }
+    .topbar {
+      display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+      padding: 4px 2px 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 250px; }
+    .brand-mark {
+      width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center;
+      background: linear-gradient(145deg, rgba(89,227,181,.22), rgba(108,182,255,.16));
+      border: 1px solid rgba(89, 227, 181, .35); color: var(--accent);
+      box-shadow: inset 0 0 20px rgba(89,227,181,.08);
+    }
+    .brand-mark svg { width: 25px; height: 25px; }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -.35px; font-weight: 700; }
+    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+    .top-status {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      color: var(--muted); font-size: 12.5px;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px;
+      border: 1px solid var(--edge); border-radius: 999px; background: rgba(17, 25, 35, .8);
+      white-space: nowrap;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: 0 0 auto; }
+    .dot.ok { background: var(--green); box-shadow: 0 0 10px rgba(94, 227, 156, .65); }
+    .dot.warn { background: var(--amber); }
+    .dot.bad { background: var(--red); }
+    .layout { display: grid; grid-template-columns: 342px minmax(0, 1fr); gap: 18px; align-items: start; }
+    .sidebar { display: grid; gap: 14px; position: sticky; top: 14px; }
+    .card {
+      background: linear-gradient(180deg, rgba(21, 32, 44, .94), rgba(15, 23, 33, .94));
+      border: 1px solid var(--edge); border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .panel { padding: 16px; }
+    .panel h2, .charts-card h2 {
+      margin: 0 0 12px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em;
+      color: var(--muted); font-weight: 650;
+    }
+    .field { display: grid; gap: 6px; margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+    .field > span, .field label > span { color: var(--muted); font-size: 12px; }
+    select, input[type="number"] {
+      width: 100%; color: var(--text); background: #0b121a; border: 1px solid var(--edge);
+      border-radius: 10px; padding: 9px 11px; outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    select:focus, input[type="number"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(89,227,181,.13); }
+    .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .segmented button, .mode-toggle button, .view-tabs button {
+      border: 1px solid var(--edge); background: #0b121a; border-radius: 10px;
+      padding: 9px 10px; cursor: pointer; transition: all .15s ease; text-align: center;
+    }
+    .segmented button:hover:not(:disabled), .mode-toggle button:hover, .view-tabs button:hover { border-color: var(--edge-strong); }
+    .segmented button.active, .mode-toggle button.active, .view-tabs button.active {
+      border-color: rgba(89,227,181,.65); background: rgba(89,227,181,.10); color: #d9fff2;
+      box-shadow: inset 0 0 0 1px rgba(89,227,181,.14);
+    }
+    .segmented button:disabled { opacity: .42; cursor: not-allowed; }
+    .segmented button small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .segmented button.active small { color: #a9f2db; }
+    .mode-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .hint { color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    .hint.warn { color: var(--amber); }
+    .hint.good { color: var(--green); }
+    .run-button {
+      width: 100%; border: 0; border-radius: 11px; padding: 12px 14px; cursor: pointer;
+      font-weight: 700; font-size: 14px; color: #06271e;
+      background: linear-gradient(135deg, #6cf0c3, #5cc8ff);
+      box-shadow: 0 10px 28px rgba(89, 227, 181, .20);
+      transition: transform .12s ease, filter .12s ease, opacity .12s ease;
+    }
+    .run-button:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+    .run-button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+    .live-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .live-cell { border: 1px solid var(--edge); border-radius: 10px; background: rgba(8, 12, 17, .45); padding: 9px 10px; }
+    .live-cell span { display: block; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; }
+    .live-cell strong { display: block; margin-top: 3px; font-size: 15px; }
+    .stage-column { display: grid; gap: 14px; min-width: 0; }
+    .viewport-card { overflow: hidden; }
+    .viewport-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 11px 13px; border-bottom: 1px solid var(--edge); flex-wrap: wrap;
+    }
+    .view-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .view-tabs button { padding: 7px 11px; font-size: 12.5px; border-radius: 9px; }
+    .result-badge {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid var(--edge);
+      font-size: 12px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+      color: var(--muted); background: rgba(8, 12, 17, .55);
+    }
+    .result-badge.success { color: #8affc9; border-color: rgba(94,227,156,.55); background: rgba(94,227,156,.10); }
+    .result-badge.unsafe { color: #ffb3bd; border-color: rgba(255,107,122,.55); background: rgba(255,107,122,.10); }
+    .result-badge.timeout { color: #ffd79b; border-color: rgba(255,191,105,.55); background: rgba(255,191,105,.10); }
+    .result-badge.incomplete { color: #b9c7d4; border-color: var(--edge-strong); }
+    .viewport {
+      position: relative; aspect-ratio: 4 / 3; background: #04070a; overflow: hidden;
+      display: grid; place-items: center; width: 100%; max-height: max(300px, 100dvh - 310px);
+      grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
+    }
+    #frame-img { width: 100%; height: 100%; object-fit: contain; display: none; transition: opacity .12s ease; }
+    #frame-img.visible { display: block; }
+    #frame-img.is-loading { opacity: .55; }
+    .viewport-empty {
+      position: absolute; inset: 0; display: grid; place-items: center; padding: 24px;
+      text-align: center; color: var(--muted); background:
+        radial-gradient(500px 260px at 50% 45%, rgba(89,227,181,.08), transparent 70%);
+    }
+    .viewport-empty strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 6px; }
+    .overlay {
+      position: absolute; padding: 6px 9px; border-radius: 8px; background: rgba(5, 9, 13, .72);
+      border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(8px);
+      font-size: 12px; color: #eef7ff; pointer-events: none; font-variant-numeric: tabular-nums;
+    }
+    .overlay.top-left { top: 10px; left: 10px; }
+    .overlay.bottom-left { bottom: 10px; left: 10px; }
+    .overlay.bottom-right { bottom: 10px; right: 10px; color: var(--muted); }
+    .loading-overlay {
+      position: absolute; inset: 0; display: grid; place-items: center; gap: 10px;
+      background: rgba(4, 7, 10, .78); backdrop-filter: blur(4px); color: var(--text); z-index: 5;
+    }
+    .loading-overlay[hidden] { display: none; }
+    .spinner {
+      width: 30px; height: 30px; border-radius: 50%; border: 3px solid rgba(255,255,255,.14);
+      border-top-color: var(--accent); animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .transport {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 11px 13px; border-top: 1px solid var(--edge); background: rgba(8, 12, 17, .35);
+    }
+    .transport button {
+      border: 1px solid var(--edge); background: #0d151e; border-radius: 9px;
+      padding: 8px 11px; cursor: pointer; transition: all .15s ease; min-width: 38px;
+    }
+    .transport button:hover { border-color: var(--accent); }
+    .transport button.primary { background: var(--accent); border-color: var(--accent); color: #06271e; font-weight: 700; min-width: 84px; }
+    #scrubber { flex: 1 1 220px; min-width: 150px; accent-color: var(--accent); }
+    .scrub-label { color: var(--muted); font-size: 12px; min-width: 62px; text-align: right; }
+    .speed { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+    .speed select { width: auto; padding: 7px 9px; }
+    .hold-strip { padding: 12px 14px 14px; border-top: 1px solid var(--edge); background: rgba(8, 12, 17, .25); }
+    .hold-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 7px; }
+    .hold-top span { color: var(--muted); font-size: 12px; }
+    .hold-top strong { font-size: 16px; }
+    .hold-bar { position: relative; height: 10px; border-radius: 999px; background: #071018; border: 1px solid var(--edge); overflow: hidden; }
+    .hold-fill { height: 100%; width: 0%; border-radius: inherit; background: linear-gradient(90deg, #5cc8ff, #59e3b5); transition: width .08s linear; }
+    .hold-fill.full { background: linear-gradient(90deg, #59e3b5, #8affc9); }
+    .hold-sub { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .metric {
+      background: linear-gradient(180deg, rgba(21, 32, 44, .92), rgba(14, 22, 31, .92));
+      border: 1px solid var(--edge); border-radius: 13px; padding: 11px 12px; min-width: 0;
+    }
+    .metric span { display: block; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; }
+    .metric strong { display: block; margin-top: 4px; font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .metric small { display: block; margin-top: 2px; color: var(--faint); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .charts-card { padding: 15px 16px 13px; }
+    .charts-header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+    .charts-header h2 { margin: 0; }
+    .chart-wrap { position: relative; margin-top: 8px; }
+    .chart-wrap canvas { width: 100%; display: block; cursor: crosshair; touch-action: none; }
+    #force-chart { height: 188px; }
+    #hold-chart { height: 126px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 5px; color: var(--muted); font-size: 11.5px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 16px; height: 3px; border-radius: 2px; display: inline-block; }
+    .state-card { padding: 0 16px; }
+    .state-card summary { cursor: pointer; padding: 13px 0; color: var(--muted); font-size: 12.5px; user-select: none; }
+    .state-card summary span { color: var(--faint); margin-left: 8px; }
+    .state-card pre {
+      margin: 0 0 14px; padding: 12px; border: 1px solid var(--edge); border-radius: 10px;
+      background: #080d13; color: #cfe0ee; max-height: 300px; overflow: auto;
+      font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .batch-section[hidden] { display: none; }
+    .batch-list { display: grid; gap: 6px; max-height: 250px; overflow: auto; padding-right: 2px; }
+    .batch-row {
+      width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px;
+      text-align: left; border: 1px solid var(--edge); background: #0a1118; border-radius: 10px;
+      padding: 8px 10px; cursor: pointer; transition: all .15s ease;
+    }
+    .batch-row:hover { border-color: var(--edge-strong); }
+    .batch-row.active { border-color: rgba(89,227,181,.65); background: rgba(89,227,181,.08); }
+    .batch-row .result-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+    .batch-row .result-dot.success { background: var(--green); }
+    .batch-row .result-dot.unsafe { background: var(--red); }
+    .batch-row .result-dot.timeout { background: var(--amber); }
+    .batch-row .result-dot.incomplete { background: var(--muted); }
+    .batch-main { min-width: 0; }
+    .batch-main strong { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .batch-main small { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .batch-time { color: var(--muted); font-size: 11.5px; text-align: right; white-space: nowrap; }
+    #toast {
+      position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px);
+      max-width: min(92vw, 680px); padding: 11px 15px; border-radius: 11px;
+      border: 1px solid var(--edge-strong); background: #121c27; color: var(--text);
+      box-shadow: 0 16px 50px rgba(0,0,0,.45); opacity: 0; pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease; z-index: 50; font-size: 13px;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #toast.error { border-color: rgba(255,107,122,.55); background: #2a1419; color: #ffd9de; }
+    #toast.good { border-color: rgba(94,227,156,.5); background: #10241d; color: #d7ffec; }
+    @media (max-width: 1120px) {
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 940px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; order: 2; }
+      .stage-column { display: contents; }
+      .stage-column > * { min-width: 0; order: 3; }
+      .stage-column > .viewport-card { order: 1; }
+      .sidebar { min-width: 0; }
+      .app { padding: 12px 12px 28px; }
+    }
+    @media (max-width: 600px) {
+      .topbar { gap: 10px; }
+      .brand p { display: none; }
+      .viewport-header { padding: 9px 10px; }
+      .view-tabs { width: 100%; }
+      .view-tabs button { flex: 1; }
+      .transport { padding: 9px 10px; }
+      .transport button.primary { flex: 1; }
+      .scrub-label { text-align: left; }
+      .summary-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .metric strong { font-size: 15px; }
+      .overlay.bottom-left { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3h8M9 3v4.2L5.7 14a4.2 4.2 0 0 0 3.8 6h5a4.2 4.2 0 0 0 3.8-6L15 7.2V3"/>
+            <path d="M7.4 13h9.2M9.2 17.2h5.6"/>
+          </svg>
+        </div>
+        <div>
+          <h1>GL45 Grasp Rollouts</h1>
+          <p>Live checkpoint replay · Stage 2 FastSim · deterministic BF16 mean actions</p>
+        </div>
+      </div>
+      <div class="top-status">
+        <span class="pill" id="binary-pill"><span class="dot" id="binary-dot"></span><span id="binary-label">Binary</span></span>
+        <span class="pill" id="run-pill"><span class="dot" id="run-dot"></span><span id="run-label">Run</span></span>
+        <button class="pill" id="refresh-btn" style="cursor:pointer" title="Refresh checkpoint and training status">↻ Refresh</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <section class="card panel">
+          <h2>Checkpoint</h2>
+          <div class="segmented" id="checkpoint-seg">
+            <button type="button" data-kind="best">Best<small id="best-meta">—</small></button>
+            <button type="button" data-kind="latest">Latest<small id="latest-meta">—</small></button>
+          </div>
+          <div class="hint" id="checkpoint-hint" style="margin-top:9px">Loading checkpoint metadata…</div>
+        </section>
+
+        <section class="card panel">
+          <h2>Rollout setup</h2>
+          <label class="field">
+            <span>Split</span>
+            <select id="split"></select>
+          </label>
+          <label class="field">
+            <span>Substage</span>
+            <select id="substage">
+              <option value="approach">Approach</option>
+              <option value="enveloping">Enveloping</option>
+            </select>
+          </label>
+          <div class="mode-toggle" id="mode-toggle">
+            <button type="button" data-mode="random" class="active">Random reset</button>
+            <button type="button" data-mode="exact">Exact reset ID</button>
+          </div>
+          <div id="random-fields">
+            <label class="field">
+              <span>Number of rollouts</span>
+              <input id="count" type="number" min="1" max="32" step="1" value="1">
+            </label>
+          </div>
+          <div id="exact-fields" hidden>
+            <label class="field">
+              <span>Reset ID (original bank index)</span>
+              <input id="reset-id" type="number" min="0" step="1" list="id-list" placeholder="e.g. 266" autocomplete="off">
+              <datalist id="id-list"></datalist>
+            </label>
+          </div>
+          <div class="hint" id="id-hint" style="margin-bottom:11px">Loading reset IDs…</div>
+          <button type="button" class="run-button" id="run-btn" disabled>Run rollout</button>
+          <div class="hint" id="run-hint" style="margin-top:9px">Pinned checkpoint · 5 × 2 ms ticks per decision · 2 s horizon</div>
+        </section>
+
+        <section class="card panel batch-section" id="batch-section" hidden>
+          <h2>Batch <span id="batch-count" style="color:var(--faint); letter-spacing:0; text-transform:none"></span></h2>
+          <div class="hint" id="batch-aggregate" style="margin-bottom:8px"></div>
+          <div class="batch-list" id="batch-list"></div>
+        </section>
+
+        <section class="card panel">
+          <h2>Training run</h2>
+          <div class="live-grid" id="live-metrics">
+            <div class="live-cell"><span>Iteration</span><strong id="live-iter">—</strong></div>
+            <div class="live-cell"><span>Val balanced</span><strong id="live-val">—</strong></div>
+            <div class="live-cell"><span>Train approach</span><strong id="live-approach">—</strong></div>
+            <div class="live-cell"><span>Train enveloping</span><strong id="live-enveloping">—</strong></div>
+          </div>
+          <div class="hint" id="live-hint" style="margin-top:9px">Read-only status from the live run directory.</div>
+        </section>
+      </aside>
+
+      <section class="stage-column">
+        <div class="card viewport-card">
+          <div class="viewport-header">
+            <div class="view-tabs" id="view-tabs">
+              <button type="button" data-view="closeup" class="active" title="Overview camera override near the bottle">Grip close-up</button>
+              <button type="button" data-view="overview" title="Fixed workcell overview camera">Overview</button>
+              <button type="button" data-view="right_wrist" title="Calibrated right wrist camera">Right wrist</button>
+            </div>
+            <div class="result-badge" id="result-badge">No rollout</div>
+          </div>
+          <div class="viewport" id="viewport">
+            <img id="frame-img" alt="Native EGL replay frame" draggable="false">
+            <div class="viewport-empty" id="viewport-empty">
+              <div><strong>Run a live checkpoint rollout</strong>Choose a checkpoint, split, substage and reset, then run. The replay is rendered from the native FastSim state trace.</div>
+            </div>
+            <div class="overlay top-left" id="frame-time">t = 0.00 s</div>
+            <div class="overlay bottom-left" id="frame-state">tilt — · hold — · peak —</div>
+            <div class="overlay bottom-right" id="frame-index">— / —</div>
+            <div class="loading-overlay" id="loading-overlay" hidden>
+              <div class="spinner"></div>
+              <span>Running native rollout…</span>
+            </div>
+          </div>
+          <div class="transport">
+            <button type="button" id="restart-btn" title="Restart (Home)" disabled>⏮</button>
+            <button type="button" id="prev-btn" title="Previous frame (←)" disabled>◀</button>
+            <button type="button" class="primary" id="play-btn" disabled>▶ Play</button>
+            <button type="button" id="next-btn" title="Next frame (→)" disabled>▶</button>
+            <input id="scrubber" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Replay frame">
+            <span class="scrub-label mono" id="scrub-label">0 / 0</span>
+            <label class="speed">Speed
+              <select id="speed">
+                <option value="0.1">0.1× slow</option>
+                <option value="0.25" selected>0.25× slow</option>
+                <option value="0.5">0.5×</option>
+                <option value="1">1× real time</option>
+              </select>
+            </label>
+          </div>
+          <div class="hold-strip">
+            <div class="hold-top"><span>Hold progress</span><strong id="hold-pct">0%</strong></div>
+            <div class="hold-bar"><div class="hold-fill" id="hold-fill"></div></div>
+            <div class="hold-sub"><span id="hold-ms">0 / 500 ms continuous</span><span id="hold-target">Success threshold: 500 ms</span></div>
+          </div>
+        </div>
+
+        <div class="summary-grid" id="summary-grid">
+          <div class="metric"><span>Result</span><strong id="sum-result">—</strong><small id="sum-result-sub">Run a rollout</small></div>
+          <div class="metric"><span>Duration</span><strong id="sum-duration">—</strong><small id="sum-steps">—</small></div>
+          <div class="metric"><span>Final hold</span><strong id="sum-hold">—</strong><small id="sum-longest">—</small></div>
+          <div class="metric"><span>Peak force</span><strong id="sum-force">—</strong><small>Largest pad contact</small></div>
+          <div class="metric"><span>Peak depth</span><strong id="sum-depth">—</strong><small>Maximum penetration</small></div>
+          <div class="metric"><span>Final tilt</span><strong id="sum-tilt">—</strong><small>Bottle +Z from vertical</small></div>
+          <div class="metric"><span>Bilateral</span><strong id="sum-bilateral">—</strong><small>Opposed at least once</small></div>
+          <div class="metric"><span>Checkpoint</span><strong id="sum-checkpoint">—</strong><small id="sum-checkpoint-sub">Pinned snapshot</small></div>
+        </div>
+
+        <div class="card charts-card">
+          <div class="charts-header">
+            <h2>Time-linked telemetry</h2>
+            <span class="hint">Click or drag either chart to scrub</span>
+          </div>
+          <div class="chart-wrap"><canvas id="force-chart" aria-label="Pad force over time"></canvas></div>
+          <div class="legend" id="force-legend">
+            <span class="legend-item"><i class="swatch" style="background:#59e3b5"></i>Right pad 1</span>
+            <span class="legend-item"><i class="swatch" style="background:#6cb6ff"></i>Right pad 2</span>
+            <span class="legend-item"><i class="swatch" style="background:#ffbf69"></i>Left cap 1</span>
+            <span class="legend-item"><i class="swatch" style="background:#ff8fa3"></i>Left cap 2</span>
+            <span class="legend-item"><i class="swatch" style="background:#c792ea"></i>Peak force</span>
+          </div>
+          <div class="chart-wrap"><canvas id="hold-chart" aria-label="Hold progress over time"></canvas></div>
+          <div class="legend" id="hold-legend">
+            <span class="legend-item"><i class="swatch" style="background:#59e3b5"></i>Continuous hold</span>
+            <span class="legend-item"><i class="swatch" style="background:#5ee39c"></i>500 ms success threshold</span>
+          </div>
+        </div>
+
+        <details class="card state-card">
+          <summary>Current frame state <span id="state-step">No frame</span></summary>
+          <pre id="state-json">Run a rollout to inspect the recorded q16, poses, forces and actions.</pre>
+        </details>
+      </section>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+      const VIEWS = ["closeup", "overview", "right_wrist"];
+      const RESULT_LABEL = { success: "Success", unsafe: "Unsafe", timeout: "Timeout", incomplete: "Incomplete" };
+      const FRAME_MS = 10;
+
+      const state = {
+        meta: null,
+        checkpoints: {},
+        split: "val",
+        substage: "approach",
+        mode: "random",
+        checkpointKind: "best",
+        view: "closeup",
+        ids: [],
+        idsKey: "",
+        batch: null,
+        rollout: null,
+        frame: 0,
+        playing: false,
+        rafId: 0,
+        frameCache: new Map(),
+        framePending: new Map(),
+        frameToken: 0,
+        toastTimer: 0,
+        chartDrag: null,
+      };
+
+      function toast(message, kind = "") {
+        const el = $("#toast");
+        el.textContent = String(message);
+        el.className = "show" + (kind ? " " + kind : "");
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => { el.className = ""; }, kind === "error" ? 6500 : 4200);
+      }
+
+      async function fetchJSON(url, options) {
+        const res = await fetch(url, options);
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (_) { data = null; }
+        if (!res.ok) {
+          const message = data && data.error ? data.error : (text || `${res.status} ${res.statusText}`);
+          throw new Error(message);
+        }
+        return data;
+      }
+
+      const fmtPct = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : `${(Number(v) * 100).toFixed(1)}%`;
+      const fmtNum = (v, digits = 2, suffix = "") => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : `${Number(v).toFixed(digits)}${suffix}`;
+      const fmtInt = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? "—" : String(Math.round(Number(v)));
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+      function checkpointLabel(info) {
+        if (!info || !info.available) return "n/a";
+        return `iter ${info.iteration}`;
+      }
+
+      function applyCheckpointInfo() {
+        const best = state.checkpoints.best || { available: false };
+        const latest = state.checkpoints.latest || { available: false };
+        const bestBtn = $('#checkpoint-seg button[data-kind="best"]');
+        const latestBtn = $('#checkpoint-seg button[data-kind="latest"]');
+        bestBtn.disabled = !best.available;
+        latestBtn.disabled = !latest.available;
+        $("#best-meta").textContent = checkpointLabel(best);
+        $("#latest-meta").textContent = checkpointLabel(latest);
+        if (state.checkpointKind === "best" && !best.available && latest.available) state.checkpointKind = "latest";
+        if (state.checkpointKind === "latest" && !latest.available && best.available) state.checkpointKind = "best";
+        $$('#checkpoint-seg button').forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.kind === state.checkpointKind);
+        });
+        const info = state.checkpoints[state.checkpointKind];
+        const hint = $("#checkpoint-hint");
+        if (info && info.available) {
+          const date = info.mtime_ms ? new Date(info.mtime_ms).toLocaleString() : "";
+          hint.className = "hint good";
+          hint.textContent = `${info.kind === "best" ? "Best" : "Latest"} · iteration ${info.iteration} · ${info.sha256_prefix} · ${(info.size / 1024).toFixed(0)} KiB · ${date}`;
+        } else {
+          hint.className = "hint warn";
+          hint.textContent = info && info.error ? `Checkpoint unavailable: ${info.error}` : "No best/latest GL45 checkpoint found in the run directory yet.";
+        }
+        updateRunEnabled();
+      }
+
+      function applyMetrics(metricsWrap) {
+        const m = metricsWrap && metricsWrap.available && metricsWrap.metrics ? metricsWrap.metrics : null;
+        if (!m) {
+          $("#live-iter").textContent = "—";
+          $("#live-val").textContent = "—";
+          $("#live-approach").textContent = "—";
+          $("#live-enveloping").textContent = "—";
+          $("#live-hint").textContent = metricsWrap && metricsWrap.error ? metricsWrap.error : "No metrics.jsonl yet in the run directory.";
+          return;
+        }
+        $("#live-iter").textContent = fmtInt(m.iteration);
+        const validation = metricsWrap.validation;
+        $("#live-val").textContent = fmtPct(validation?.balanced_success);
+        $("#live-approach").textContent = fmtPct(m["train_approach/success_rate"]);
+        $("#live-enveloping").textContent = fmtPct(m["train_enveloping/success_rate"]);
+        const updated = metricsWrap.mtime_ms ? new Date(metricsWrap.mtime_ms).toLocaleTimeString() : "";
+        $("#live-hint").textContent = [
+          validation && `Validation at iteration ${fmtInt(validation.iteration)}`,
+          updated && `Updated ${updated}`,
+        ].filter(Boolean).join(" · ");
+      }
+
+      function updateRunEnabled() {
+        const info = state.checkpoints[state.checkpointKind];
+        const hasCheckpoint = !!(info && info.available);
+        const hasBinary = !!(state.meta && state.meta.binary_available);
+        const hasIds = state.ids.length > 0;
+        const busy = !$("#loading-overlay").hidden;
+        const exactRaw = $("#reset-id").value.trim();
+        const exactNumber = Number(exactRaw);
+        const exactOk = state.mode !== "exact" || (exactRaw !== "" && Number.isInteger(exactNumber) && (!state.ids.length || state.ids.includes(exactNumber)));
+        const btn = $("#run-btn");
+        btn.disabled = !(hasCheckpoint && hasBinary && hasIds && exactOk) || busy;
+        const hint = $("#run-hint");
+        if (!state.meta) return;
+        if (!hasBinary) {
+          hint.className = "hint warn";
+          hint.textContent = "grasp_rollout binary is missing. Build the grasp_rollout CMake target first.";
+        } else if (!hasCheckpoint) {
+          hint.className = "hint warn";
+          hint.textContent = "Select an available best/latest checkpoint.";
+        } else if (!hasIds) {
+          hint.className = "hint warn";
+          hint.textContent = "No resets match the selected split and substage.";
+        } else if (!exactOk) {
+          hint.className = "hint warn";
+          hint.textContent = state.ids.length ? `Enter an available ${state.substage} reset ID in ${state.split}.` : "Enter a reset ID.";
+        } else {
+          hint.className = "hint";
+          const n = state.mode === "exact" ? 1 : Math.max(1, Math.min(32, parseInt($("#count").value || "1", 10) || 1));
+          hint.textContent = `${n} rollout${n === 1 ? "" : "s"} · pinned ${state.checkpointKind} snapshot · BF16 mean actions · 5 × 2 ms ticks`;
+        }
+      }
+
+      async function loadMeta() {
+        const meta = await fetchJSON("/api/meta");
+        state.meta = meta;
+        state.checkpoints = meta.checkpoints || {};
+        const binaryOk = !!meta.binary_available;
+        $("#binary-dot").className = "dot " + (binaryOk ? "ok" : "bad");
+        $("#binary-label").textContent = binaryOk ? "grasp_rollout ready" : "grasp_rollout missing";
+        $("#run-dot").className = "dot " + (meta.latest_metrics && meta.latest_metrics.available ? "ok" : "warn");
+        $("#run-label").textContent = meta.run_dir ? meta.run_dir.split("/").slice(-1)[0] : "Run";
+
+        const splitSel = $("#split");
+        const names = Object.keys(meta.splits || {});
+        const preferred = names.includes("val") ? "val" : (names[0] || "val");
+        if (!names.includes(state.split)) state.split = preferred;
+        splitSel.innerHTML = names.map((name) => {
+          const s = meta.splits[name] || {};
+          const label = `${name} · ${s.available === false ? "unavailable" : s.count}`;
+          return `<option value="${esc(name)}">${esc(label)}</option>`;
+        }).join("");
+        splitSel.value = state.split;
+        applyCheckpointInfo();
+        applyMetrics(meta.latest_metrics);
+        updateSplitHint();
+        await loadIds();
+      }
+
+      function updateSplitHint() {
+        const splitInfo = state.meta && state.meta.splits ? state.meta.splits[state.split] : null;
+        if (!splitInfo) return;
+        if (splitInfo.available === false) {
+          $("#id-hint").className = "hint warn";
+          $("#id-hint").textContent = `Split ${state.split} unavailable: ${splitInfo.error || "reset rows missing"}`;
+        }
+      }
+
+      async function loadIds() {
+        const key = `${state.split}:${state.substage}`;
+        state.idsKey = key;
+        state.ids = [];
+        updateRunEnabled();
+        const hint = $("#id-hint");
+        hint.className = "hint";
+        hint.textContent = "Loading reset IDs…";
+        try {
+          const data = await fetchJSON(`/api/ids?split=${encodeURIComponent(state.split)}&substage=${encodeURIComponent(state.substage)}`);
+          if (state.idsKey !== key) return;
+          state.ids = Array.isArray(data.ids) ? data.ids : [];
+          const label = state.substage === "approach" ? "approach" : "enveloping";
+          hint.className = state.ids.length ? "hint good" : "hint warn";
+          hint.textContent = state.ids.length
+            ? `${state.ids.length} ${label} resets available in ${state.split}.`
+            : `No ${label} resets available in ${state.split}.`;
+          const list = $("#id-list");
+          list.innerHTML = state.ids.slice(0, 1200).map((id) => `<option value="${id}"></option>`).join("");
+          const countInput = $("#count");
+          countInput.max = String(Math.max(1, Math.min(32, state.ids.length)));
+          if (parseInt(countInput.value || "1", 10) > parseInt(countInput.max, 10)) countInput.value = countInput.max;
+          validateExactInput();
+          updateRunEnabled();
+        } catch (err) {
+          if (state.idsKey !== key) return;
+          state.ids = [];
+          hint.className = "hint warn";
+          hint.textContent = `Cannot load reset IDs: ${err.message}`;
+          updateRunEnabled();
+        }
+      }
+
+      function validateExactInput() {
+        if (state.mode !== "exact") return;
+        const raw = $("#reset-id").value.trim();
+        const hint = $("#id-hint");
+        if (!raw) { updateRunEnabled(); return; }
+        const id = Number(raw);
+        if (!Number.isInteger(id)) {
+          hint.className = "hint warn";
+          hint.textContent = "Reset ID must be an integer.";
+          updateRunEnabled();
+          return;
+        }
+        if (state.ids.length && !state.ids.includes(id)) {
+          hint.className = "hint warn";
+          hint.textContent = `Reset ID ${id} is not an ${state.substage} reset in ${state.split}.`;
+        } else if (state.ids.length) {
+          hint.className = "hint good";
+          hint.textContent = `Reset ID ${id} is available (${state.substage}, ${state.split}).`;
+        }
+        updateRunEnabled();
+      }
+
+      async function refreshStatus() {
+        try {
+          const status = await fetchJSON("/api/status");
+          state.checkpoints = status.checkpoints || state.checkpoints;
+          applyCheckpointInfo();
+          applyMetrics(status.latest_metrics);
+          const binaryOk = !!status.binary_available;
+          $("#binary-dot").className = "dot " + (binaryOk ? "ok" : "bad");
+          $("#binary-label").textContent = binaryOk ? "grasp_rollout ready" : "grasp_rollout missing";
+        } catch (_) { /* keep the last good status */ }
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        $$('#mode-toggle button').forEach((btn) => btn.classList.toggle("active", btn.dataset.mode === mode));
+        $("#random-fields").hidden = mode !== "random";
+        $("#exact-fields").hidden = mode !== "exact";
+        validateExactInput();
+        updateRunEnabled();
+      }
+
+      function setView(view) {
+        if (!VIEWS.includes(view)) return;
+        state.view = view;
+        $$('#view-tabs button').forEach((btn) => btn.classList.toggle("active", btn.dataset.view === view));
+        if (state.rollout) {
+          showFrameImage();
+          prefetchAhead();
+        }
+      }
+
+      function clearFrameCache() {
+        for (const url of state.frameCache.values()) URL.revokeObjectURL(url);
+        state.frameCache.clear();
+        state.framePending.clear();
+        state.frameToken++;
+      }
+
+      function getFrameUrl(rid, idx, view) {
+        const key = `${rid}:${idx}:${view}`;
+        if (state.frameCache.has(key)) return Promise.resolve(state.frameCache.get(key));
+        if (state.framePending.has(key)) return state.framePending.get(key);
+        const promise = fetch(`/api/frame/${encodeURIComponent(rid)}/${idx}?view=${encodeURIComponent(view)}`)
+          .then(async (res) => {
+            if (!res.ok) {
+              let message = `${res.status} ${res.statusText}`;
+              try { const data = await res.json(); if (data && data.error) message = data.error; } catch (_) {}
+              throw new Error(message);
+            }
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            state.frameCache.set(key, url);
+            if (state.frameCache.size > 320) {
+              const oldestKey = state.frameCache.keys().next().value;
+              const oldUrl = state.frameCache.get(oldestKey);
+              state.frameCache.delete(oldestKey);
+              URL.revokeObjectURL(oldUrl);
+            }
+            return url;
+          })
+          .finally(() => state.framePending.delete(key));
+        state.framePending.set(key, promise);
+        return promise;
+      }
+
+      function showFrameImage() {
+        const r = state.rollout;
+        if (!r) return;
+        const idx = state.frame;
+        const view = state.view;
+        const img = $("#frame-img");
+        const token = ++state.frameToken;
+        const key = `${r.id}:${idx}:${view}`;
+        img.classList.add("visible");
+        $("#viewport-empty").style.display = "none";
+        img.style.opacity = "";
+        if (state.frameCache.has(key)) {
+          img.src = state.frameCache.get(key);
+          img.classList.remove("is-loading");
+          return;
+        }
+        img.classList.add("is-loading");
+        getFrameUrl(r.id, idx, view).then((url) => {
+          if (token !== state.frameToken || !state.rollout || state.rollout.id !== r.id || state.frame !== idx || state.view !== view) return;
+          img.src = url;
+          img.classList.remove("is-loading");
+        }).catch((err) => {
+          if (token !== state.frameToken) return;
+          img.classList.remove("is-loading");
+          toast(`Frame render failed: ${err.message}`, "error");
+        });
+      }
+
+      function prefetchAhead() {
+        const r = state.rollout;
+        if (!r) return;
+        const last = r.frames.length - 1;
+        for (let k = 1; k <= 4; k++) {
+          const idx = state.frame + k;
+          if (idx > last) break;
+          getFrameUrl(r.id, idx, state.view).catch(() => {});
+        }
+      }
+
+      function prefetchInitialViews() {
+        const r = state.rollout;
+        if (!r) return;
+        for (const view of ["overview", "right_wrist"]) {
+          getFrameUrl(r.id, 0, view).catch(() => {});
+        }
+      }
+
+      function updateHoldBar(frame) {
+        const progress = Math.max(0, Math.min(1, Number(frame.hold_progress) || 0));
+        const pct = Math.round(progress * 100);
+        $("#hold-pct").textContent = `${pct}%`;
+        const fill = $("#hold-fill");
+        fill.style.width = `${pct}%`;
+        fill.classList.toggle("full", progress >= 0.999);
+        $("#hold-ms").textContent = `${Math.round(Number(frame.hold_ms) || 0)} / 500 ms continuous`;
+        const longest = Math.round(Number(frame.longest_hold_ms) || 0);
+        $("#hold-target").textContent = `Longest ${longest} ms · success ≥ 500 ms`;
+      }
+
+      function updateFrameReadouts(frame, idx, last) {
+        const t = (Number(frame.t_ms) || 0) / 1000;
+        $("#frame-time").textContent = `t = ${t.toFixed(2)} s`;
+        $("#frame-state").textContent = `tilt ${fmtNum(frame.tilt_deg, 1, "°")} · hold ${fmtNum((Number(frame.hold_ms) || 0) / 1000, 2, " s")} · peak ${fmtNum(frame.peak_force_n, 2, " N")}`;
+        $("#frame-index").textContent = `${idx + 1} / ${last + 1}`;
+        $("#scrub-label").textContent = `${idx} / ${last}`;
+        $("#state-step").textContent = `Frame ${idx + 1}/${last + 1} · ${fmtInt(frame.t_ms)} ms`;
+        const compact = {
+          step: frame.step,
+          t_ms: frame.t_ms,
+          phase: frame.phase,
+          result_flags: { done: frame.done, success: frame.success, unsafe: frame.unsafe, timeout: frame.timeout, bilateral: frame.bilateral },
+          hold: { ticks: frame.hold_ticks, hold_ms: frame.hold_ms, longest_hold_ms: frame.longest_hold_ms, progress: frame.hold_progress },
+          peak_force_n: frame.peak_force_n,
+          depth_mm: frame.depth_mm,
+          tilt_deg: frame.tilt_deg,
+          action: frame.action,
+          q16: frame.q16,
+          bottle_pose: frame.bottle_pose,
+          cap_pose: frame.cap_pose,
+          forces: frame.forces,
+          pad_force_n: frame.pad_force_n,
+          thread: frame.thread,
+        };
+        $("#state-json").textContent = JSON.stringify(compact, null, 2);
+      }
+
+      function updateSummary() {
+        const r = state.rollout;
+        if (!r) {
+          $("#sum-result").textContent = "—";
+          $("#sum-result-sub").textContent = "Run a rollout";
+          ["#sum-duration", "#sum-steps", "#sum-hold", "#sum-longest", "#sum-force", "#sum-depth", "#sum-tilt", "#sum-bilateral", "#sum-checkpoint", "#sum-checkpoint-sub"].forEach((sel) => { $(sel).textContent = "—"; });
+          return;
+        }
+        const result = r.result || "incomplete";
+        $("#sum-result").textContent = RESULT_LABEL[result] || result;
+        $("#sum-result-sub").textContent = `${r.split} · ${r.substage} · reset ${r.reset_id}`;
+        $("#sum-duration").textContent = fmtNum((Number(r.time_ms) || 0) / 1000, 2, " s");
+        $("#sum-steps").textContent = `${fmtInt(r.steps)} decisions · ${fmtInt(r.frame_count ?? ((Number(r.time_ms) || 0) / FRAME_MS + 1))} frames`;
+        $("#sum-hold").textContent = fmtNum(r.final_hold_ms, 0, " ms");
+        $("#sum-longest").textContent = `longest ${fmtNum(r.longest_hold_ms, 0, " ms")}`;
+        $("#sum-force").textContent = fmtNum(r.peak_force_n, 2, " N");
+        $("#sum-depth").textContent = fmtNum(r.peak_depth_mm, 2, " mm");
+        $("#sum-tilt").textContent = fmtNum(r.final_tilt_deg, 1, "°");
+        $("#sum-bilateral").textContent = r.bilateral ? "Yes" : "No";
+        const ck = r.checkpoint || {};
+        $("#sum-checkpoint").textContent = ck.iteration !== undefined ? `iter ${ck.iteration}` : "—";
+        $("#sum-checkpoint-sub").textContent = ck.sha256 ? `pinned ${String(ck.sha256).slice(0, 10)}` : "Pinned snapshot";
+      }
+
+      function renderResultBadge(result) {
+        const el = $("#result-badge");
+        const key = result || "incomplete";
+        el.className = "result-badge " + key;
+        el.textContent = RESULT_LABEL[key] || key;
+      }
+
+      function renderBatch(batch) {
+        const section = $("#batch-section");
+        if (!batch || !batch.rollouts || !batch.rollouts.length) {
+          section.hidden = true;
+          return;
+        }
+        section.hidden = false;
+        $("#batch-count").textContent = `· ${batch.rollouts.length} rollout${batch.rollouts.length === 1 ? "" : "s"} · ${batch.split}/${batch.substage}`;
+        const agg = batch.aggregate || {};
+        const episodes = Number(agg.episodes ?? batch.rollouts.length) || 0;
+        if (episodes) {
+          const succ = Number(agg.successes ?? 0);
+          const unsafe = Number(agg.unsafe ?? 0);
+          const timeout = Number(agg.timeouts ?? 0);
+          $("#batch-aggregate").textContent = `${succ}/${episodes} success (${(100 * succ / episodes).toFixed(1)}%) · ${unsafe} unsafe · ${timeout} timeout · mean hold ${fmtNum(agg.mean_final_hold_ms, 0, " ms")}`;
+        } else {
+          $("#batch-aggregate").textContent = "";
+        }
+        const list = $("#batch-list");
+        list.innerHTML = "";
+        for (const item of batch.rollouts) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "batch-row" + (state.rollout && state.rollout.id === item.id ? " active" : "");
+          btn.dataset.rolloutId = item.id;
+          const result = item.result || "incomplete";
+          btn.innerHTML = `
+            <span class="result-dot ${esc(result)}"></span>
+            <span class="batch-main"><strong>Reset ${esc(item.reset_id)} · ${esc(RESULT_LABEL[result] || result)}</strong><small>peak ${fmtNum(item.peak_force_n, 2, " N")} · hold ${fmtNum(item.final_hold_ms, 0, " ms")} · tilt ${fmtNum(item.final_tilt_deg, 1, "°")}</small></span>
+            <span class="batch-time mono">${fmtNum((Number(item.time_ms) || 0) / 1000, 2, " s")}</span>`;
+          btn.addEventListener("click", () => loadRollout(item.id));
+          list.appendChild(btn);
+        }
+      }
+
+      function markBatchActive() {
+        $$("#batch-list .batch-row").forEach((row) => {
+          row.classList.toggle("active", !!(state.rollout && row.dataset.rolloutId === state.rollout.id));
+        });
+      }
+
+      async function loadRollout(rid) {
+        stopPlayback();
+        try {
+          const rec = await fetchJSON(`/api/rollout/${encodeURIComponent(rid)}`);
+          clearFrameCache();
+          state.rollout = rec;
+          state.frame = 0;
+          const frames = Array.isArray(rec.frames) ? rec.frames : [];
+          if (!frames.length) throw new Error("Rollout contains no replay frames");
+          const last = frames.length - 1;
+          renderResultBadge(rec.result);
+          updateSummary();
+          markBatchActive();
+          const scrub = $("#scrubber");
+          scrub.min = "0"; scrub.max = String(last); scrub.value = "0"; scrub.disabled = false;
+          $("#play-btn").disabled = false;
+          $("#restart-btn").disabled = false;
+          $("#prev-btn").disabled = false;
+          $("#next-btn").disabled = false;
+          setFrame(0);
+          prefetchInitialViews();
+        } catch (err) {
+          toast(`Could not load rollout: ${err.message}`, "error");
+        }
+      }
+
+      function setFrame(idx, opts = {}) {
+        const r = state.rollout;
+        if (!r) return;
+        const last = r.frames.length - 1;
+        const next = Math.max(0, Math.min(last, Math.round(Number(idx) || 0)));
+        state.frame = next;
+        const frame = r.frames[next];
+        $("#scrubber").value = String(next);
+        updateFrameReadouts(frame, next, last);
+        updateHoldBar(frame);
+        updatePlayButton();
+        drawCharts();
+        showFrameImage();
+        prefetchAhead();
+        if (opts.fromPlayback && next >= last) stopPlayback();
+      }
+
+      function updatePlayButton() {
+        const btn = $("#play-btn");
+        const r = state.rollout;
+        if (!r) { btn.textContent = "▶ Play"; return; }
+        const last = r.frames.length - 1;
+        if (state.playing) btn.textContent = "⏸ Pause";
+        else if (state.frame >= last) btn.textContent = "↻ Replay";
+        else btn.textContent = "▶ Play";
+      }
+
+      function stopPlayback() {
+        state.playing = false;
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        state.rafId = 0;
+        updatePlayButton();
+      }
+
+      function startPlayback() {
+        const r = state.rollout;
+        if (!r) return;
+        const last = r.frames.length - 1;
+        if (state.frame >= last) setFrame(0);
+        state.playing = true;
+        updatePlayButton();
+        let lastTime = performance.now();
+        let accum = 0;
+        const tick = (now) => {
+          if (!state.playing) return;
+          const speed = Math.max(0.05, parseFloat($("#speed").value) || 0.25);
+          const msPerFrame = FRAME_MS / speed;
+          accum += Math.min(now - lastTime, 120);
+          lastTime = now;
+          while (accum >= msPerFrame && state.playing) {
+            accum -= msPerFrame;
+            const lastIdx = state.rollout ? state.rollout.frames.length - 1 : 0;
+            if (state.frame >= lastIdx) { stopPlayback(); return; }
+            setFrame(state.frame + 1, { fromPlayback: true });
+          }
+          state.rafId = requestAnimationFrame(tick);
+        };
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      function togglePlayback() {
+        if (!state.rollout) return;
+        if (state.playing) stopPlayback();
+        else startPlayback();
+      }
+
+      // ---- Charts ---------------------------------------------------------
+
+      function niceCeil(value) {
+        if (!(value > 0)) return 1;
+        const exponent = Math.floor(Math.log10(value));
+        const fraction = value / Math.pow(10, exponent);
+        const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+        return nice * Math.pow(10, exponent);
+      }
+
+      function chartMetrics(canvas, cssHeight) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(280, rect.width || 600);
+        const height = cssHeight;
+        if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        return { ctx, width, height, left: 48, right: 16, top: 14, bottom: 26 };
+      }
+
+      function drawAxes(ctx, width, height, left, right, top, bottom, totalMs, yMax, yLabel, yFormat) {
+        const plotW = width - left - right;
+        const plotH = height - top - bottom;
+        ctx.save();
+        ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "rgba(143, 163, 181, .16)";
+        ctx.fillStyle = "rgba(143, 163, 181, .86)";
+        for (let i = 0; i <= 4; i++) {
+          const y = top + plotH - (i / 4) * plotH;
+          ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + plotW, y); ctx.stroke();
+          const val = (i / 4) * yMax;
+          ctx.textAlign = "right"; ctx.textBaseline = "middle";
+          ctx.fillText(yFormat(val), left - 8, y);
+        }
+        const totalSeconds = Math.max(0.001, totalMs / 1000);
+        const xTicks = 5;
+        for (let i = 0; i <= xTicks; i++) {
+          const x = left + (i / xTicks) * plotW;
+          ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + plotH); ctx.stroke();
+          ctx.textAlign = i === 0 ? "left" : (i === xTicks ? "right" : "center");
+          ctx.textBaseline = "top";
+          ctx.fillText(`${((i / xTicks) * totalSeconds).toFixed(2)}s`, x, top + plotH + 6);
+        }
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        ctx.fillStyle = "rgba(143, 163, 181, .7)";
+        ctx.fillText(yLabel, left, 2);
+        ctx.restore();
+        return { plotW, plotH };
+      }
+
+      function drawSeries(ctx, frames, totalMs, left, top, plotW, plotH, yMax, values, color, dashed = false) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(left, top, plotW, plotH);
+        ctx.clip();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.setLineDash(dashed ? [5, 4] : []);
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < frames.length; i++) {
+          const v = Number(values[i]);
+          if (!Number.isFinite(v)) continue;
+          const t = Number(frames[i].t_ms) || 0;
+          const x = left + (totalMs > 0 ? t / totalMs : 0) * plotW;
+          const y = top + plotH - Math.max(0, Math.min(yMax, v)) / yMax * plotH;
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCurrentMarkers(ctx, frame, totalMs, left, top, plotW, plotH, yMax, series, colorForTerminal) {
+        const t = Number(frame.t_ms) || 0;
+        const x = left + (totalMs > 0 ? t / totalMs : 0) * plotW;
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, .48)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + plotH); ctx.stroke();
+        ctx.setLineDash([]);
+        for (const s of series) {
+          const v = Number(s.values[state.frame]);
+          if (!Number.isFinite(v)) continue;
+          const y = top + plotH - Math.max(0, Math.min(yMax, v)) / yMax * plotH;
+          ctx.beginPath();
+          ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = s.color;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#081018";
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawTerminalLine(ctx, frames, result, left, top, plotW, plotH) {
+        if (!frames.length) return;
+        const totalMs = Math.max(1, Number(frames[frames.length - 1].t_ms) || 1);
+        const x = left + (Number(frames[frames.length - 1].t_ms) || totalMs) / totalMs * plotW;
+        const color = result === "success" ? "rgba(94,227,156,.72)" : result === "unsafe" ? "rgba(255,107,122,.78)" : result === "timeout" ? "rgba(255,191,105,.78)" : "rgba(143,163,181,.55)";
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + plotH); ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawCharts() {
+        const r = state.rollout;
+        const forceCanvas = $("#force-chart");
+        const holdCanvas = $("#hold-chart");
+        if (!r) {
+          for (const canvas of [forceCanvas, holdCanvas]) {
+            const m = chartMetrics(canvas, canvas === forceCanvas ? 188 : 126);
+            m.ctx.fillStyle = "rgba(143,163,181,.75)";
+            m.ctx.font = "13px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+            m.ctx.textAlign = "center"; m.ctx.textBaseline = "middle";
+            m.ctx.fillText("Run a rollout to plot force and hold telemetry", m.width / 2, m.height / 2);
+          }
+          return;
+        }
+        const frames = r.frames;
+        const totalMs = Math.max(1, Number(frames[frames.length - 1].t_ms) || 1);
+        const current = frames[state.frame] || frames[0];
+
+        // Force chart
+        {
+          const m = chartMetrics(forceCanvas, 188);
+          const numeric = (v) => (v === null || v === undefined ? NaN : Number(v));
+          const series = [
+            { key: "pad_force_n", idx: 2, color: "#59e3b5", label: "Right pad 1" },
+            { key: "pad_force_n", idx: 3, color: "#6cb6ff", label: "Right pad 2" },
+            { key: "pad_force_n", idx: 0, color: "#ffbf69", label: "Left cap 1" },
+            { key: "pad_force_n", idx: 1, color: "#ff8fa3", label: "Left cap 2" },
+            { key: "peak_force_n", idx: null, color: "#c792ea", label: "Peak force", dashed: true },
+          ].map((s) => ({
+            ...s,
+            values: frames.map((f) => s.idx === null ? numeric(f[s.key]) : numeric((f[s.key] || [])[s.idx])),
+          }));
+          let maxVal = 5;
+          for (const s of series) for (const v of s.values) if (Number.isFinite(v)) maxVal = Math.max(maxVal, v);
+          maxVal *= 1.12;
+          const yMax = niceCeil(maxVal / 4) * 4;
+          const { ctx, width, height, left, right, top, bottom } = m;
+          const { plotW, plotH } = drawAxes(ctx, width, height, left, right, top, bottom, totalMs, yMax, "Pad force (N)", (v) => v.toFixed(yMax < 10 ? 1 : 0));
+          for (const s of series) drawSeries(ctx, frames, totalMs, left, top, plotW, plotH, yMax, s.values, s.color, s.dashed);
+          drawTerminalLine(ctx, frames, r.result, left, top, plotW, plotH);
+          drawCurrentMarkers(ctx, current, totalMs, left, top, plotW, plotH, yMax, series);
+        }
+
+        // Hold progress chart
+        {
+          const m = chartMetrics(holdCanvas, 126);
+          const { ctx, width, height, left, right, top, bottom } = m;
+          const { plotW, plotH } = drawAxes(ctx, width, height, left, right, top, bottom, totalMs, 100, "Hold progress (%)", (v) => `${Math.round(v)}%`);
+          const values = frames.map((f) => Math.max(0, Math.min(1, f.hold_progress === null || f.hold_progress === undefined ? 0 : Number(f.hold_progress))) * 100);
+          // Filled area under hold progress.
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(left, top, plotW, plotH);
+          ctx.clip();
+          ctx.beginPath();
+          ctx.moveTo(left, top + plotH);
+          for (let i = 0; i < frames.length; i++) {
+            const t = Number(frames[i].t_ms) || 0;
+            const x = left + (t / totalMs) * plotW;
+            const y = top + plotH - (values[i] / 100) * plotH;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(left + plotW, top + plotH);
+          ctx.closePath();
+          const grad = ctx.createLinearGradient(0, top, 0, top + plotH);
+          grad.addColorStop(0, "rgba(89, 227, 181, .28)");
+          grad.addColorStop(1, "rgba(89, 227, 181, .02)");
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.restore();
+          // 500 ms threshold line.
+          ctx.save();
+          ctx.strokeStyle = "rgba(94, 227, 156, .78)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left + plotW, top); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "rgba(94, 227, 156, .85)";
+          ctx.font = "10.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+          ctx.textAlign = "right"; ctx.textBaseline = "top";
+          ctx.fillText("500 ms success threshold", left + plotW - 4, top + 4);
+          ctx.restore();
+          drawSeries(ctx, frames, totalMs, left, top, plotW, plotH, 100, values, "#59e3b5");
+          drawTerminalLine(ctx, frames, r.result, left, top, plotW, plotH);
+          drawCurrentMarkers(ctx, current, totalMs, left, top, plotW, plotH, 100, [{ color: "#59e3b5", values }]);
+        }
+      }
+
+      function seekFromChart(event, canvas) {
+        const r = state.rollout;
+        if (!r) return;
+        const rect = canvas.getBoundingClientRect();
+        const left = 48, right = 16;
+        const plotW = Math.max(1, rect.width - left - right);
+        const x = Math.max(left, Math.min(rect.width - right, event.clientX - rect.left));
+        const totalMs = Math.max(1, Number(r.frames[r.frames.length - 1].t_ms) || 1);
+        const targetMs = ((x - left) / plotW) * totalMs;
+        let best = 0, bestDist = Infinity;
+        for (let i = 0; i < r.frames.length; i++) {
+          const d = Math.abs((Number(r.frames[i].t_ms) || 0) - targetMs);
+          if (d < bestDist) { bestDist = d; best = i; }
+        }
+        stopPlayback();
+        setFrame(best);
+      }
+
+      function bindChart(canvas) {
+        canvas.addEventListener("pointerdown", (event) => {
+          canvas.setPointerCapture(event.pointerId);
+          state.chartDrag = { canvas, pointerId: event.pointerId };
+          seekFromChart(event, canvas);
+        });
+        canvas.addEventListener("pointermove", (event) => {
+          if (!state.chartDrag || state.chartDrag.canvas !== canvas) return;
+          seekFromChart(event, canvas);
+        });
+        const end = (event) => {
+          if (state.chartDrag && state.chartDrag.canvas === canvas) {
+            try { canvas.releasePointerCapture(event.pointerId); } catch (_) {}
+            state.chartDrag = null;
+          }
+        };
+        canvas.addEventListener("pointerup", end);
+        canvas.addEventListener("pointercancel", end);
+      }
+
+      // ---- Rollout execution ---------------------------------------------
+
+      function setLoading(loading) {
+        $("#loading-overlay").hidden = !loading;
+        if (loading) $("#loading-overlay").querySelector("span").textContent = "Running native rollout…";
+        updateRunEnabled();
+      }
+
+      async function runRollout() {
+        if (!state.meta) return;
+        let body = {
+          checkpoint: state.checkpointKind,
+          split: state.split,
+          substage: state.substage,
+        };
+        if (state.mode === "exact") {
+          const raw = $("#reset-id").value.trim();
+          if (!raw) { toast("Enter a reset ID for exact mode.", "error"); return; }
+          const id = Number(raw);
+          if (!Number.isInteger(id)) { toast("Reset ID must be an integer.", "error"); return; }
+          if (state.ids.length && !state.ids.includes(id)) {
+            toast(`Reset ID ${id} is not an ${state.substage} reset in ${state.split}.`, "error");
+            return;
+          }
+          body.reset_id = id;
+        } else {
+          const count = parseInt($("#count").value || "1", 10);
+          if (!Number.isInteger(count) || count < 1) { toast("Rollout count must be at least 1.", "error"); return; }
+          body.count = count;
+        }
+        setLoading(true);
+        try {
+          const batch = await fetchJSON("/api/rollout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          state.batch = batch;
+          renderBatch(batch);
+          const first = batch.rollouts && batch.rollouts[0];
+          if (!first) throw new Error("No rollout returned by the native backend");
+          await loadRollout(first.id);
+          if (matchMedia("(max-width: 940px)").matches && window.scrollY > 0) {
+            $(".viewport-card").scrollIntoView({block: "start"});
+          }
+          toast(`Rollout complete: ${RESULT_LABEL[first.result] || first.result} · reset ${first.reset_id}`, first.result === "success" ? "good" : "");
+          refreshStatus();
+        } catch (err) {
+          toast(`Rollout failed: ${err.message}`, "error");
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      // ---- Wiring ---------------------------------------------------------
+
+      function bindEvents() {
+        $("#checkpoint-seg").addEventListener("click", (event) => {
+          const btn = event.target.closest("button[data-kind]");
+          if (!btn || btn.disabled) return;
+          state.checkpointKind = btn.dataset.kind;
+          applyCheckpointInfo();
+        });
+        $("#mode-toggle").addEventListener("click", (event) => {
+          const btn = event.target.closest("button[data-mode]");
+          if (btn) setMode(btn.dataset.mode);
+        });
+        $("#view-tabs").addEventListener("click", (event) => {
+          const btn = event.target.closest("button[data-view]");
+          if (btn) setView(btn.dataset.view);
+        });
+        $("#split").addEventListener("change", (event) => {
+          state.split = event.target.value;
+          updateSplitHint();
+          loadIds();
+        });
+        $("#substage").addEventListener("change", (event) => {
+          state.substage = event.target.value;
+          loadIds();
+        });
+        $("#count").addEventListener("input", updateRunEnabled);
+        $("#reset-id").addEventListener("input", validateExactInput);
+        $("#run-btn").addEventListener("click", runRollout);
+        $("#refresh-btn").addEventListener("click", async () => {
+          await refreshStatus();
+          toast("Checkpoint and training status refreshed.");
+        });
+        $("#play-btn").addEventListener("click", togglePlayback);
+        $("#restart-btn").addEventListener("click", () => { stopPlayback(); setFrame(0); });
+        $("#prev-btn").addEventListener("click", () => { stopPlayback(); setFrame(state.frame - 1); });
+        $("#next-btn").addEventListener("click", () => { stopPlayback(); setFrame(state.frame + 1); });
+        $("#scrubber").addEventListener("input", (event) => {
+          stopPlayback();
+          setFrame(parseInt(event.target.value, 10));
+        });
+        $("#speed").addEventListener("change", () => { if (state.playing) { /* tick reads value live */ } });
+        bindChart($("#force-chart"));
+        bindChart($("#hold-chart"));
+        window.addEventListener("resize", () => requestAnimationFrame(drawCharts));
+        if (window.ResizeObserver) {
+          const ro = new ResizeObserver(() => requestAnimationFrame(drawCharts));
+          ro.observe($("#force-chart"));
+          ro.observe($("#hold-chart"));
+        }
+        window.addEventListener("keydown", (event) => {
+          const tag = (event.target && event.target.tagName || "").toLowerCase();
+          if (["input", "select", "textarea", "button"].includes(tag)) return;
+          if (event.code === "Space") { event.preventDefault(); togglePlayback(); }
+          else if (event.key === "ArrowLeft") { event.preventDefault(); stopPlayback(); setFrame(state.frame - 1); }
+          else if (event.key === "ArrowRight") { event.preventDefault(); stopPlayback(); setFrame(state.frame + 1); }
+          else if (event.key === "Home") { event.preventDefault(); stopPlayback(); setFrame(0); }
+          else if (event.key === "End") { event.preventDefault(); stopPlayback(); setFrame(state.rollout ? state.rollout.frames.length - 1 : 0); }
+        });
+      }
+
+      async function init() {
+        bindEvents();
+        drawCharts();
+        try {
+          await loadMeta();
+          setMode("random");
+          setView("closeup");
+          if (!$("#run-btn").disabled) await runRollout();
+        } catch (err) {
+          toast(`Viewer initialization failed: ${err.message}`, "error");
+          $("#viewport-empty").innerHTML = `<div><strong>Cannot load run</strong>${esc(err.message)}</div>`;
+        }
+        setInterval(refreshStatus, 5000);
+      }
+
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+      else init();
+    })();
+  </script>
+</body>
+</html>
