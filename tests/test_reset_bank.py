@@ -251,8 +251,10 @@ def test_saved_init_only_reset_bank_artifact():
     np.testing.assert_array_equal(np.bincount(bank.substage_id, minlength=3), [2048, 2048, 0])
     assert len(np.unique(bank.bottle_position, axis=0)) == len(bank)
     assert len(np.unique(bank.arm_joint_and_gripper_positions, axis=0)) == len(bank)
+    # Init states are off the right-arm transport trajectory and retain its NaN sentinel.
+    assert np.isnan(bank.traj_s_right).all()
     for name, values in vars(bank).items():
-        if isinstance(values, np.ndarray):
+        if isinstance(values, np.ndarray) and name != "traj_s_right":
             assert np.isfinite(values).all(), name
 
     assert not bank.right_holding.any()
